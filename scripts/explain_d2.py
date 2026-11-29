@@ -5,7 +5,7 @@
 The matching steps (L4 slab, image barrels, search, candidate choice, warp) are the same as in method D; their
 figures are D3-D7 in D_explained/.
 
-usage: python scripts/explain_d2.py -c config.toml [--brain MS261] [--hemisphere 1] [--out DIR]
+usage: python scripts/explain_d2.py -c cell_distribution.toml [--brain MS261] [--hemisphere 1] [--out DIR]
 """
 import argparse
 import json
@@ -201,7 +201,7 @@ def fig3(cfg, bid, hv, out):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("-c", "--config", default="config.toml")
+    ap.add_argument("-c", "--config", default="cell_distribution.toml")
     ap.add_argument("--brain", default="MS261")
     ap.add_argument("--hemisphere", type=int, default=1)
     ap.add_argument("--out", default=None)

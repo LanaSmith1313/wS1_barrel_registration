@@ -1,4 +1,4 @@
-"""Command line:  python -m barrelreg -c config.toml <step> [brains ...]
+"""Command line:  python -m barrelreg -c cell_distribution.toml <step> [brains ...]
 
 steps (in order):
   convert-flatmap   flatmap_float.nrrd -> cropped .npy in work_dir                      (once)
@@ -18,7 +18,7 @@ from .config import Config
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="barrelreg", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("-c", "--config", default="config.toml")
+    ap.add_argument("-c", "--config", default="cell_distribution.toml")
     ap.add_argument("step", choices=["convert-flatmap", "build-template", "run", "summarize", "export"])
     ap.add_argument("brains", nargs="*", help="brain IDs (default: all in registration_params)")
     ap.add_argument("-j", "--jobs", type=int, default=1, help="run: brains in parallel (one process each)")

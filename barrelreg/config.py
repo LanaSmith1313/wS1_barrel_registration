@@ -1,4 +1,4 @@
-"""Paths and per-brain registration lookup, read from a TOML file (see config.example.toml)."""
+"""Paths and per-brain registration lookup, read from a TOML file (see cell_distribution.toml)."""
 import glob
 import os
 import tomllib

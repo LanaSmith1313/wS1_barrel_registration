@@ -88,36 +88,36 @@ The structure table of the barrel atlas ships with the package (`barrelreg/data/
 
 ## Configure
 
-```bash
-cp config.example.toml config.toml   # then edit the paths
-```
+Two settings files are included: `cell_distribution.toml` (cFos and Cre brains, brainreg to Perens 20 µm, Spotiflow
+detections in `cells_dir`) and `neuropixels.toml` (AB / MH brains, brainreg to `allen_mouse_bluebrain_barrels_10um`,
+no detections). Each lists its brains in `examples/registration_params_<name>.csv`. For a new cohort, copy one and
+edit the paths.
 
 `dir_pattern` locates each brain's brainreg folder. `{data_root}`, `{brain}` and any column of
-`registration_params.csv` are filled in, so brains with different registration parameters can be mixed.
+the brain table are filled in, so brains with different registration parameters can be mixed.
 
 Set `voxel_um` to the brainreg output resolution (20 or 10 µm) and `registration_atlas_um` to the atlas resolution.
-`config.allen_AB_MH.toml` with `examples/registration_params_allen_AB_MH.csv` is a working setup for brains registered
-to `allen_mouse_bluebrain_barrels_10um` (the AB / MH brains). The template does not depend on the brains, so
-`template.npz` and the flatmap crop can be copied between work folders.
+The template does not depend on the brains, so `template.npz` and the flatmap crop can be copied between work folders.
 
 ## Run
 
 ```bash
-./run_barrel_registration.sh MS261 MS262                              # everything below for these brains (config.toml)
-CONFIG=config.allen_AB_MH.toml ./run_barrel_registration.sh AB156    # with another settings file
+bash run_barrel_registration.sh cell_distribution.toml MS261 MS262   # everything below for these brains
+bash run_barrel_registration.sh neuropixels.toml AB156
 ```
 
 The script makes the flatmap crop and template if the work folder has none, then runs `run`, `summarize` (over every
-brain with results) and `export`. The single steps:
+brain with results) and `export` (with cells for brains that have detections in `cells_dir`, `--no-cells` for the
+others). Without a `.toml` it uses `cell_distribution.toml`. The single steps:
 
 ```bash
-python -m barrelreg -c config.toml convert-flatmap      # once: crop the flatmap (~5 min, ~10 GB RAM)
-python -m barrelreg -c config.toml build-template       # once: template.npz (~2 min; rerun if it predates the L4 bottom)
-python -m barrelreg -c config.toml run MS261 MS262      # or no IDs = every brain in registration_params.csv
-python -m barrelreg -c config.toml run -j 8             # all brains, 8 in parallel (logs in work_dir/logs/)
-python -m barrelreg -c config.toml summarize            # summary.csv + contact_sheet_D2.png
-python -m barrelreg -c config.toml export               # overview figures + cells -> CCF
-python -m barrelreg -c config.toml export --copy        # ... and copy the results to export_dir
+python -m barrelreg -c cell_distribution.toml convert-flatmap      # once: crop the flatmap (~5 min, ~10 GB RAM)
+python -m barrelreg -c cell_distribution.toml build-template       # once: template.npz (~2 min; rerun if it predates the L4 bottom)
+python -m barrelreg -c cell_distribution.toml run MS261 MS262      # or no IDs = every brain in the brain table
+python -m barrelreg -c cell_distribution.toml run -j 8             # all brains, 8 in parallel (logs in work_dir/logs/)
+python -m barrelreg -c cell_distribution.toml summarize            # summary.csv + contact_sheet_D2.png
+python -m barrelreg -c cell_distribution.toml export               # overview figures + cells -> CCF
+python -m barrelreg -c cell_distribution.toml export --copy        # ... and copy the results to export_dir
 ```
 
 A hemisphere takes about 9 minutes on the shared server (median over 42), so 15–20 minutes per brain. `run --hemisphere 1` refits a single hemisphere, but note that
