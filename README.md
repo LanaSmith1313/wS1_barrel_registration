@@ -103,6 +103,14 @@ to `allen_mouse_bluebrain_barrels_10um` (the AB / MH brains). The template does 
 ## Run
 
 ```bash
+./run_barrel_registration.sh MS261 MS262                              # everything below for these brains (config.toml)
+CONFIG=config.allen_AB_MH.toml ./run_barrel_registration.sh AB156    # with another settings file
+```
+
+The script makes the flatmap crop and template if the work folder has none, then runs `run`, `summarize` (over every
+brain with results) and `export`. The single steps:
+
+```bash
 python -m barrelreg -c config.toml convert-flatmap      # once: crop the flatmap (~5 min, ~10 GB RAM)
 python -m barrelreg -c config.toml build-template       # once: template.npz (~2 min; rerun if it predates the L4 bottom)
 python -m barrelreg -c config.toml run MS261 MS262      # or no IDs = every brain in registration_params.csv
