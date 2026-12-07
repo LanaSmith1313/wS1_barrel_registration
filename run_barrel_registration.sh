@@ -1,7 +1,6 @@
 #!/bin/bash
 # Run the whole barrel registration for one or more brains:
-#   flatmap crop + template (once per work_dir, skipped if present)
-#   -> fit both hemispheres
+#   fit both hemispheres
 #   -> summary.csv + contact sheet over every brain with results
 #   -> overview figures, and cells -> CCF for brains with detections in cells_dir
 #
@@ -17,15 +16,8 @@ if [[ ${1:-} == *.toml ]]; then C=$1; shift; fi
 P=${PYTHON:-python}
 R() { "$P" -m barrelreg -c "$C" "$@"; }
 
-WORK=$("$P" -c "from barrelreg.config import Config; print(Config('$C').work_dir)")
 CELLS=$("$P" -c "from barrelreg.config import Config; print(Config('$C').cells_dir)")
-echo "== settings $C, results in $WORK"
-if [ ! -f "$WORK/flatmap_atlas_crop.npy" ] || [ ! -f "$WORK/flatmap_atlas_crop_lo.npy" ]; then
-    echo "== flatmap crop (once, ~5 min)"; R convert-flatmap
-fi
-if [ ! -f "$WORK/template.npz" ]; then
-    echo "== template (once, ~2 min)"; R build-template
-fi
+echo "== settings $C"
 echo "== fit"
 R run "$@"
 echo "== summary (every brain with results)"

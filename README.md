@@ -33,18 +33,17 @@ This installs numpy, scipy, scikit-image, pandas, tifffile, matplotlib, pillow a
 detections are in raw image coordinates instead of brainreg's `downsampled.points`, also run
 `pip install -e ".[rawpoints]"` (adds brainglobe-space).
 
-### Reference data (once)
+### Barrel atlas (once)
 
-1. **The barrel atlas** `allen_mouse_bluebrain_barrels_10um`, through BrainGlobe:
+barrelreg needs the BrainGlobe atlas `allen_mouse_bluebrain_barrels_10um`:
 
-   ```bash
-   pip install brainglobe-atlasapi
-   brainglobe install -a allen_mouse_bluebrain_barrels_10um
-   ```
+```bash
+pip install brainglobe-atlasapi
+brainglobe install -a allen_mouse_bluebrain_barrels_10um
+```
 
-   It is saved in `~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/`.
-
-2. **The Blue Brain flatmap of the CCF**, `flatmap_float.nrrd` (10 µm), from [ADD: download link].
+It is saved in `~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/`. The barrel template built from this atlas and
+the Blue Brain flatmap of the CCF ships with barrelreg (`barrelreg/data/template.npz`), so nothing else is needed.
 
 ## Input
 
@@ -67,7 +66,7 @@ downsampled space). They are only used to make the cell table.
 
 ## Configuration
 
-Copy the template and fill in the paths:
+Copy the example settings and fill in the paths:
 
 ```bash
 cp config_example.toml config.toml
@@ -76,7 +75,6 @@ cp config_example.toml config.toml
 | Entry | What it is |
 |---|---|
 | `atlas_dir` | the `allen_mouse_bluebrain_barrels_10um` folder |
-| `flatmap_nrrd` | `flatmap_float.nrrd` |
 | `registration_annotation` | the annotation of the atlas brainreg registered to (`annotation.tiff` in its BrainGlobe folder) |
 | `registration_params` | a CSV with one row per brain (see below) |
 | `work_dir` | where all results are written |
@@ -109,12 +107,10 @@ Run everything for some brains:
 bash run_barrel_registration.sh config.toml MS261 MS262
 ```
 
-This builds the template if `work_dir` has none, registers both hemispheres of every brain, writes the summary
-table and figures, and maps the cells of the brains that have detections. The single steps are:
+This registers both hemispheres of every brain, writes the summary table and figures, and maps the cells of the
+brains that have detections. The single steps are:
 
 ```bash
-barrelreg -c config.toml convert-flatmap    # once per work_dir: crop the flatmap (~5 min, ~10 GB RAM)
-barrelreg -c config.toml build-template     # once per work_dir: the barrel template (~2 min)
 barrelreg -c config.toml run MS261 MS262    # register; no brain IDs = every brain in the table
 barrelreg -c config.toml run -j 8           # every brain, 8 at a time (logs in work_dir/logs/)
 barrelreg -c config.toml summarize          # summary.csv and contact_sheet.png
@@ -122,9 +118,16 @@ barrelreg -c config.toml export             # overview figures; cells -> barrels
 barrelreg -c config.toml export --no-cells  # overview figures only
 ```
 
-One hemisphere takes about 9 min (median of 42 hemispheres), so 15–20 min per brain. The template does not depend on
-the brains, so `template.npz` and the two `flatmap_atlas_crop*.npy` files can be copied between work folders.
-`run --hemisphere 1` refits a single hemisphere, but the brain's volumes are then rewritten with that hemisphere only.
+One hemisphere takes about 9 min (median of 42 hemispheres), so 15–20 min per brain. `run --hemisphere 1` refits a
+single hemisphere, but the brain's volumes are then rewritten with that hemisphere only.
+
+**Rebuilding the template** is only needed to change how it is made. Set `flatmap_nrrd` to the Blue Brain flatmap of
+the CCF (`flatmap_float.nrrd`, 10 µm; [ADD: download link]) and run
+
+```bash
+barrelreg -c config.toml convert-flatmap    # crop the flatmap (~5 min, ~10 GB RAM)
+barrelreg -c config.toml build-template     # writes work_dir/template.npz, used instead of the shipped one (~2 min)
+```
 
 ## Output
 
@@ -132,7 +135,6 @@ Everything is written to `work_dir`:
 
 ```
 work_dir/
-├── template.npz, flatmap_atlas_crop*.npy   the template (shared by all brains)
 ├── barrel_index.csv                        barrel index -> name
 ├── summary.csv, contact_sheet.png          one row / tile per hemisphere: fit quality
 ├── all_mice_wS1_cells_ccf.csv              cells of all brains (export with cells)
@@ -236,4 +238,6 @@ with large lesions or a whole-brain registration more than ~600 µm off; these f
 
 If you use barrelreg, please cite: [ADD: paper reference].
 
-The barrel annotation and the flatmap are from: Bolaños-Puchet S, et al. (2024). [ADD: full reference].
+The barrel annotation and the flatmap from which the shipped template is built are from: Bolaños-Puchet S, et al.
+(2024). [ADD: full reference]. The template is derived from the Allen Mouse Brain Common Coordinate Framework
+(Wang Q, et al. (2020). *Cell* 181:936–953).

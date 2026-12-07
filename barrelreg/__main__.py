@@ -1,11 +1,13 @@
 """Command line:  python -m barrelreg -c config.toml <step> [brains ...]
 
-steps (in order):
-  convert-flatmap   flatmap_float.nrrd -> cropped .npy in work_dir                      (once)
-  build-template    2D barrel template + inverse flatmap -> work_dir/template.npz      (once)
+steps:
   run               register brains (default: every brain in registration_params)
   summarize         summary.csv + contact_sheet.png over the brains
   export            overview figure, cells -> CCF, optional copy (--copy)
+
+The barrel template ships with the package. To rebuild it from the atlas and the Blue Brain flatmap:
+  convert-flatmap   flatmap_float.nrrd -> cropped .npy in work_dir
+  build-template    2D barrel template + inverse flatmap -> work_dir/template.npz (used instead of the shipped one)
 """
 import argparse
 import os

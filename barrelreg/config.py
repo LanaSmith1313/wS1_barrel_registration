@@ -16,7 +16,8 @@ class Config:
         p = {k: os.path.expanduser(v) if isinstance(v, str) else v for k, v in c["paths"].items()}
         fmt = dict(data_root=p["data_root"])
         self.atlas_dir = p["atlas_dir"]
-        self.flatmap_nrrd = p["flatmap_nrrd"]
+        # only needed to rebuild the template (convert-flatmap, build-template)
+        self.flatmap_nrrd = p.get("flatmap_nrrd", "")
         # annotation of the atlas the whole-brain registration went to
         self.registration_annotation = p["registration_annotation"]
         self.data_root = p["data_root"]
@@ -45,8 +46,16 @@ class Config:
         return f"{self.work_dir}/flatmap_atlas_crop_lo.npy"
 
     @property
-    def template_file(self):
+    def built_template(self):
+        """Where build-template writes a template."""
         return f"{self.work_dir}/template.npz"
+
+    @property
+    def template_file(self):
+        """The template used: one built in work_dir if present, else the one shipped with the package."""
+        if os.path.exists(self.built_template):
+            return self.built_template
+        return os.path.join(os.path.dirname(__file__), "data", "template.npz")
 
     @property
     def annotation(self):

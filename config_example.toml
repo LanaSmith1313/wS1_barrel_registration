@@ -4,8 +4,8 @@
 [paths]
 # BrainGlobe atlas folder of allen_mouse_bluebrain_barrels_10um (needs annotation.tiff)
 atlas_dir = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
-# Blue Brain flatmap of the Allen CCF (10 um, flatmap_float.nrrd)
-flatmap_nrrd = "/path/to/flatmap_float.nrrd"
+# optional: Blue Brain flatmap of the Allen CCF (10 um), only to rebuild the template that ships with barrelreg
+# flatmap_nrrd = "/path/to/flatmap_float.nrrd"
 # annotation of the atlas your brainreg registration went to (.tiff or .npy, BrainGlobe orientation asr).
 # For allen_mouse_bluebrain_barrels_10um this is the same annotation.tiff as above.
 registration_annotation = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/annotation.tiff"
@@ -13,7 +13,7 @@ registration_annotation = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0
 data_root = "/path/to/data"
 # brain table: a "brain" column plus any column used in registration.dir_pattern
 registration_params = "brains.csv"
-# everything is written here: flatmap crop, template, one folder per brain, summary
+# everything is written here: one folder per brain, summary
 work_dir = "/path/to/barrelreg_output"
 # optional: detected cells, one folder per brain holding downsampled.points (brainreg downsampled space)
 cells_dir = "{data_root}/cells"
