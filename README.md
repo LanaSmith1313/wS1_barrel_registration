@@ -48,7 +48,7 @@ the Blue Brain flatmap of the CCF ships with barrelreg (`barrelreg/data/template
 ## Input
 
 barrelreg reads, for each brain, the output folder of a brainreg registration to any atlas with Allen region IDs (for
-example `allen_mouse_bluebrain_barrels_10um` at 10 µm, or `perens_lsfm_mouse_20um` at 20 µm):
+example the light-sheet atlas `perens_lsfm_mouse_20um` at 20 µm, or `allen_mouse_bluebrain_barrels_10um` at 10 µm):
 
 ```
 <brainreg output folder>/
@@ -89,8 +89,8 @@ different settings can be run together:
 
 ```
 brain,atlas
-MS261,allen_mouse_bluebrain_barrels_10um
-MS262,allen_mouse_bluebrain_barrels_10um
+MS261,perens_lsfm_mouse_20um
+MS262,perens_lsfm_mouse_20um
 ```
 
 ```toml
