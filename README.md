@@ -42,8 +42,9 @@ pip install brainglobe-atlasapi
 brainglobe install -a allen_mouse_bluebrain_barrels_10um
 ```
 
-It is saved in `~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/`. The barrel template built from this atlas and
-the Blue Brain flatmap of the CCF ships with barrelreg (`barrelreg/data/template.npz`), so nothing else is needed.
+It is saved in `~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/`. The barrel template ships with barrelreg
+(`barrelreg/data/template.npz`), so nothing else is needed. We built it once from this atlas and the Blue Brain
+flatmap of the CCF (`flatmap_float.nrrd`, 10 µm; Bolaños-Puchet et al., 2024) with `barrelreg/template.py`.
 
 ## Input
 
@@ -120,14 +121,6 @@ barrelreg -c config.toml export --no-cells  # overview figures only
 
 One hemisphere takes about 9 min (median of 42 hemispheres), so 15–20 min per brain. `run --hemisphere 1` refits a
 single hemisphere, but the brain's volumes are then rewritten with that hemisphere only.
-
-**Rebuilding the template** is only needed to change how it is made. Set `flatmap_nrrd` to the Blue Brain flatmap of
-the CCF (`flatmap_float.nrrd`, 10 µm; [ADD: download link]) and run
-
-```bash
-barrelreg -c config.toml convert-flatmap    # crop the flatmap (~5 min, ~10 GB RAM)
-barrelreg -c config.toml build-template     # writes work_dir/template.npz, used instead of the shipped one (~2 min)
-```
 
 ## Output
 

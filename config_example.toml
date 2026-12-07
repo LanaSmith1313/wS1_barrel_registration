@@ -4,8 +4,6 @@
 [paths]
 # BrainGlobe atlas folder of allen_mouse_bluebrain_barrels_10um (needs annotation.tiff)
 atlas_dir = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
-# optional: Blue Brain flatmap of the Allen CCF (10 um), only to rebuild the template that ships with barrelreg
-# flatmap_nrrd = "/path/to/flatmap_float.nrrd"
 # annotation of the atlas your brainreg registration went to (.tiff or .npy, BrainGlobe orientation asr), here the
 # Perens light-sheet atlas (check the version number of the folder in ~/.brainglobe)
 registration_annotation = "~/.brainglobe/perens_lsfm_mouse_20um_v1.0/annotation.tiff"
