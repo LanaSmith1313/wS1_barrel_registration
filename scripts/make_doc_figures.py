@@ -1,11 +1,9 @@
-"""Explanatory figures for D2, drawn from real outputs of one brain (default MS261, left hemisphere).
+"""The figures of docs/how_it_works.md, drawn from the outputs of one registered brain.
 
-  D2_0 pipeline                 D2_2 fixed template + inverse lookup
-  D2_1 the brain's own flatmap  D2_3 three-anchor depth mapping
-The matching steps (L4 slab, image barrels, search, candidate choice, warp) are the same as in method D; their
-figures are D3-D7 in D_explained/.
+  0_pipeline         2_template (fixed template + inverse lookup)
+  1_own_flatmap      3_depth_mapping (three-anchor depth mapping)
 
-usage: python scripts/explain_d2.py -c cell_distribution.toml [--brain MS261] [--hemisphere 1] [--out DIR]
+usage: python scripts/make_doc_figures.py -c config.toml --brain BRAIN [--hemisphere 1] [--out DIR]
 """
 import argparse
 import json
@@ -51,18 +49,18 @@ def legend_rows(fig, extra=()):
 # ------------------------------------------------------------------ 0 pipeline
 def fig0(out):
     steps = [
-        ("1  Coarse registration", "brainreg to the Perens LSFM atlas\nonly: hemisphere, rough SSp-bfd,\npia + white-matter surfaces", "perens"),
-        ("2  Own flatmap", "Laplace depth between registered\npia and WM -> streamlines ->\nflat L4 plane of THIS brain", "C"),
-        ("3  Fixed template", "Blue Brain flatmap of the CCF\n-> barrel map in the same plane,\nbuilt once (+ inverse lookup)", "new"),
-        ("4  L4 slab", "L4 bottom found in ch0 per column;\nslab at 2 candidate offsets above it\nfit both, keep more matches", "new"),
-        ("5  Image barrels", "artefact mask, band-pass,\nlocal maxima + watershed\n-> barrel centroids", "D"),
-        ("6  Search + match", "scale 0.7-1.4, rot +-20 deg,\nshift +-600 um -> top 5 ->\nCPD matching, affine tie-break", "D"),
-        ("7  Warp", "thin-plate spline through the\nmatches; near-affine outside\nthe field", "D"),
-        ("8  Back to 3D", "label = barrel whose convex hull\nholds the corrected flat coordinate;\ndepth: 3 anchors per column", "new"),
-        ("9  Into CCF", "(flat position, atlas depth)\n-> inverse flatmap -> CCF voxel;\nright hemisphere mirrored", "new"),
+        ("1  Coarse registration", "brainreg to an Allen-ID atlas\nonly: hemisphere, rough SSp-bfd,\npia + white-matter surfaces", "input"),
+        ("2  Own flatmap", "Laplace depth between registered\npia and WM -> streamlines ->\nflat L4 plane of THIS brain", "prep"),
+        ("3  Fixed template", "Blue Brain flatmap of the CCF\n-> barrel map in the same plane,\nbuilt once (+ inverse lookup)", "prep"),
+        ("4  L4 slab", "L4 bottom found in ch0 per column;\nslab at 2 candidate offsets above it\nfit both, keep more matches", "prep"),
+        ("5  Image barrels", "artefact mask, band-pass,\nlocal maxima + watershed\n-> barrel centroids", "match"),
+        ("6  Search + match", "scale 0.7-1.4, rot +-20 deg,\nshift +-600 um -> top 5 ->\nCPD matching, affine tie-break", "match"),
+        ("7  Warp", "thin-plate spline through the\nmatches; near-affine outside\nthe field", "match"),
+        ("8  Back to 3D", "label = barrel whose convex hull\nholds the corrected flat coordinate;\ndepth: 3 anchors per column", "3d"),
+        ("9  Into CCF", "(flat position, atlas depth)\n-> inverse flatmap -> CCF voxel;\nright hemisphere mirrored", "3d"),
     ]
-    col = {"perens": "#BBBBBB", "C": "#009E73", "D": "#E69F00", "new": "#CC79A7"}
-    src = {"perens": "coarse step", "C": "from C", "D": "as in D", "new": "new in D2"}
+    col = {"input": "#BBBBBB", "prep": "#009E73", "match": "#E69F00", "3d": "#CC79A7"}
+    src = {"input": "input", "prep": "prepare", "match": "match in 2D", "3d": "back to 3D"}
     fig, ax = plt.subplots(figsize=(24, 10))
     ax.set_xlim(0, 3)
     ax.set_ylim(0, 3.25)
@@ -79,7 +77,7 @@ def fig0(out):
         elif r < 2:
             ax.plot([2.475, 2.475, 0.475], [y - 0.02, y - 0.12, y - 0.12], color="w", lw=2)
             ax.annotate("", (0.475, y - 0.23), (0.475, y - 0.12), arrowprops=dict(arrowstyle="->", color="w", lw=2))
-    save(fig, out, "D2_0_pipeline", "Method D2: barrel matching on the brain's own flatmap, ending in Allen CCF",
+    save(fig, out, "0_pipeline", "Barrel registration: barrel matching on the brain's own flatmap, ending in Allen CCF",
          "box colour = where the step comes from; no Allen registration of the brain is needed")
 
 
@@ -118,12 +116,12 @@ def fig1(cfg, bid, hv, out):
     axs[0].set_title("the brain's own flat coordinates (lines every 100 um) follow the columns\n"
                      "cyan dashed = registered isocortex (pia / white matter), pink = registered SSp-bfd", fontsize=13)
     draw(axs[1], L.astype(int))
-    axs[1].set_title("D2 barrel columns: from the image pia down to the brain white matter", fontsize=13)
+    axs[1].set_title("Barrel columns: from the image pia down to the brain white matter", fontsize=13)
     x0, y1 = xs.min() + 10, ys.max() - 10
     axs[0].plot([x0, x0 + 50], [y1, y1], color="w", lw=3)
     axs[0].text(x0 + 25, y1 - 6, "500 um", color="w", ha="center")
     legend_rows(fig)
-    save(fig, out, "D2_1_own_flatmap", f"Step 2 + 8: the brain's own flatmap ({bid}, {'left' if hv == 1 else 'right'}, coronal slice {z20})",
+    save(fig, out, "1_own_flatmap", f"Step 2 + 8: the brain's own flatmap ({bid}, {'left' if hv == 1 else 'right'}, coronal slice {z20})",
          "built from the registered pia and white matter of this brain (coarse registration)")
 
 
@@ -152,7 +150,7 @@ def fig2(cfg, out):
     axs[1].set_title(f"atlas thickness per flat pixel (white-matter anchor); atlas L4 bottom {float(np.median(T['l4_bottom'][cols > 0])):.0f} um\n"
                      "inverse lookup: every (flat pixel, atlas depth) -> mean CCF voxel", fontsize=13)
     legend_rows(fig)
-    save(fig, out, "D2_2_template", "Step 3: the fixed template (built once from the CCF)",
+    save(fig, out, "2_template", "Step 3: the fixed template (built once from the CCF)",
          f"the flatmap -> plane map is linear (median residual {float(T['plane_res_um']):.0f} um), so the template keeps "
          "the flatmap's curved columns; one template serves both hemispheres (right mirrored)")
 
@@ -167,9 +165,9 @@ def fig3(cfg, bid, hv, out):
     fig, axs = plt.subplots(1, 2, figsize=(22, 9))
     ax = axs[0]
     x = np.linspace(0, bw * 1.05, 200)
-    ax.plot(x, x * a4 / d4, color="#888888", ls="--", lw=2, label=f"single factor (method D): x {a4 / d4:.2f}")
+    ax.plot(x, x * a4 / d4, color="#888888", ls="--", lw=2, label=f"single scale factor: x {a4 / d4:.2f}")
     y = np.where(x <= d4, x * a4 / d4, a4 + (x - d4) * (aw - a4) / (bw - d4))
-    ax.plot(x, y, color="#F0E442", lw=3, label="three anchors (D2)")
+    ax.plot(x, y, color="#F0E442", lw=3, label="three anchors")
     for (px, py, t, dx, dy, ha) in [(0, 0, "pia", 40, 50, "left"), (d4, a4, "L4 bottom", 60, -40, "left"),
                                     (bw, aw, "white matter", -40, 90, "right")]:
         ax.plot(px, py, "o", color="w", ms=9)
@@ -194,20 +192,20 @@ def fig3(cfg, bid, hv, out):
     axs[1].axis("off")
     axs[1].set_title("where this brain's cortex is thicker (red) or thinner (blue) than the atlas\n"
                      "(own flatmap, uncorrected flat position)", fontsize=13)
-    save(fig, out, "D2_3_depth_mapping", "Step 8: mapping depth with three anchors per column",
+    save(fig, out, "3_depth_mapping", "Step 8: mapping depth with three anchors per column",
          "image pia -> atlas pia, image L4 bottom (ch0) -> atlas L4 bottom, brain white matter -> atlas white matter; "
          "D's single factor stopped columns short where the cortex below L4 is thicker than the atlas")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("-c", "--config", default="cell_distribution.toml")
-    ap.add_argument("--brain", default="MS261")
+    ap.add_argument("-c", "--config", default="config.toml")
+    ap.add_argument("--brain", required=True)
     ap.add_argument("--hemisphere", type=int, default=1)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     cfg = Config(a.config)
-    out = a.out or f"{cfg.work_dir}/D2_explained"
+    out = a.out or f"{cfg.work_dir}/doc_figures"
     os.makedirs(out, exist_ok=True)
     fig0(out)
     fig1(cfg, a.brain, a.hemisphere, out)

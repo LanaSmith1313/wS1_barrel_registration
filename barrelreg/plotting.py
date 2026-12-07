@@ -55,11 +55,11 @@ def flat_fit_figure(name, od, bp, valid, art, cols_before, cols_new, blobs, Ac, 
     ax[1].scatter(xx, yy, s=0.8, c="#BBBBBB", lw=0)
     for a_, b_ in zip(ia, ib):
         ax[1].annotate("", Bc[b_, ::-1], Ac[a_, ::-1], arrowprops=dict(arrowstyle="->", color="y", lw=1.2))
-    ax[2].set_title("D2: corrected barrels", color="w", fontsize=13)
+    ax[2].set_title("corrected barrels", color="w", fontsize=13)
     draw(ax[2], cols_new)
     ax[0].plot([x0 + 10, x0 + 60], [y1 - 10] * 2, color="w", lw=3)
     ax[0].text(x0 + 35, y1 - 16, "500 um", color="w", ha="center")
-    fig.suptitle(f"{name}  D2 (own flatmap, coarse-registration start)  L4 slab {met['l4_depth_um']:.0f} um below image pia ({met.get('l4_offset_um', 0):+.0f} um from the L4 bottom) | matched "
+    fig.suptitle(f"{name}  barrel registration  L4 slab {met['l4_depth_um']:.0f} um below image pia ({met.get('l4_offset_um', 0):+.0f} um from the L4 bottom) | matched "
                  f"{met['n_matched']}/{met['n_atlas']} | landmark err {met['err_initial_um']:.0f} -> "
                  f"{met['err_tps_loo_um']:.0f} um (LOO) | contrast {met['contrast_initial']:.2f} -> "
                  f"{met['contrast_after']:.2f} | Dice {met['dice_initial']:.2f} -> {met['dice_after']:.2f} | "
@@ -149,18 +149,18 @@ def overview_figure(cfg, bid, met):
                               va="center", weight="bold",
                               path_effects=[patheffects.withStroke(linewidth=2, foreground="black")])
         ax[1, j].set_title(f"{HEMI[hv]}: coronal slice {z} ({v:.0f} um ch0) through C2", color="w", fontsize=13)
-        ax[2, j].set_title(f"{HEMI[hv]}: same slice + D2 barrel columns (C2 white),\n"
+        ax[2, j].set_title(f"{HEMI[hv]}: same slice + registered barrel columns (C2 white),\n"
                            f"cyan dashed = registered isocortex (pia / white matter)", color="w", fontsize=13)
         sb = 500 / v
         ax[1, j].plot([x0 + 80 / v, x0 + 80 / v + sb], [y1 - 80 / v] * 2, color="w", lw=3)
         ax[1, j].text(x0 + 80 / v + sb / 2, y1 - 140 / v, "500 um", color="w", ha="center")
     p = cfg.params.loc[bid]
-    title = f"{bid}  D2 barrel registration"
+    title = f"{bid}  barrel registration"
     if {"bending_energy_weight", "grid_spacing"} <= set(p.index):
         title += f"  (brainreg be{p.bending_energy_weight} / gs{p.grid_spacing})"
     fig.suptitle(title, color="w", fontsize=16)
     plt.tight_layout(rect=(0, 0, 1, 0.97))
-    out = f"{od}/{bid}_D2_overview.png"
+    out = f"{od}/{bid}_overview.png"
     plt.savefig(out, dpi=80, facecolor="k")
     plt.close(fig)
     return out

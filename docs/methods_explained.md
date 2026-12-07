@@ -1,6 +1,6 @@
 # The matching methods, explained from scratch
 
-This note explains the mathematics behind the barrel registration (method D2, package `barrelreg`). It assumes
+This note explains the mathematics behind the barrel registration (package `barrelreg`). It assumes
 linear algebra and a little probability. Each idea is first explained on its own, with a small example. The last
 section gives the exact settings used in the pipeline and where they are in the code.
 
@@ -310,7 +310,7 @@ to *read* in the template, the same pull-back idea as in section 2, so the warpe
 
 ---
 
-## 8. Application details (D2 settings and code locations)
+## 8. Settings and code locations
 
 ### Coordinates and grids
 
@@ -321,10 +321,10 @@ to *read* in the template, the same pull-back idea as in section 2, so the warpe
 | Flat coordinates on the 10 µm grid | linear interpolation of the 20 µm streamline result | `register.py` `prep` |
 | ch0 on the 10 µm grid | native for 10 µm input; linear upsampling for 20 µm input | `register.py` `prep` |
 
-### L4 bottom and slab (new)
+### L4 bottom and slab
 
-- **L4 bottom.** The bottom of the barrel row is found in ch0 per column of the own flatmap, with the same detection
-  and parameters as in the brain-space depth analysis of the paper (`l4bottom.py`, `barrel_bottom`).
+- **L4 bottom.** The bottom of the barrel row is found in ch0 per column of the own flatmap (`l4bottom.py`,
+  `barrel_bottom`).
   - Columns are grouped into 100 µm flat patches and pooled over 200 µm.
   - Each pooled profile is ch0 against normalised depth (bins of 0.02, normalised by the brain white-matter depth at
     that flat position), detrended (Gaussian 1 bin − 6 bins).
@@ -334,7 +334,7 @@ to *read* in the template, the same pull-back idea as in section 2, so the warpe
     smoothed with a 50 µm Gaussian.
 - **Slab.** Voxels with depth below the image pia within ±30 µm of (bottom + offset). Offsets run from −300 to +50 µm
   in 25 µm steps, and each fit averages 3 neighbouring offsets (±25 µm).
-- **Two candidate offsets** (ranges set from 36 AB/MH hemispheres, see `register.py`):
+- **Two candidate offsets** (ranges set on 36 hemispheres, see `register.py`):
   - best band-pass contrast for offsets −150 to 0 µm;
   - best pattern correlation (coarse search at 40 µm) for offsets −150 to −25 µm.
 
@@ -383,7 +383,7 @@ to *read* in the template, the same pull-back idea as in section 2, so the warpe
 
 ### Back to 3D
 
-- **Barrel columns (new).** A voxel belongs to the barrel whose **convex hull** in the flat plane contains its
+- **Barrel columns.** A voxel belongs to the barrel whose **convex hull** in the flat plane contains its
   corrected flat coordinate (`flatmap.py`, `hull_columns`). This is the column definition of Blue Brain's barrel
   annotations (`atlas-enhancement/barrel-annotations/annotations_to_positions.py`):
   - **Blue Brain:** the convex hull of each barrel's flat-mapped voxels, then every SSp-bfd voxel whose flat position

@@ -1,4 +1,4 @@
-"""Paths and per-brain registration lookup, read from a TOML file (see cell_distribution.toml)."""
+"""Paths and per-brain registration lookup, read from a TOML settings file (see config_example.toml)."""
 import glob
 import os
 import tomllib
@@ -13,22 +13,23 @@ class Config:
         with open(path, "rb") as f:
             c = tomllib.load(f)
         base = os.path.dirname(os.path.abspath(path))
-        p = c["paths"]
+        p = {k: os.path.expanduser(v) if isinstance(v, str) else v for k, v in c["paths"].items()}
         fmt = dict(data_root=p["data_root"])
         self.atlas_dir = p["atlas_dir"]
         self.flatmap_nrrd = p["flatmap_nrrd"]
-        # annotation of the atlas the coarse registration went to (older configs: perens_annotation)
-        self.registration_annotation = p.get("registration_annotation", p.get("perens_annotation"))
+        # annotation of the atlas the whole-brain registration went to
+        self.registration_annotation = p["registration_annotation"]
         self.data_root = p["data_root"]
         self.work_dir = p["work_dir"]
-        self.cells_dir = p["cells_dir"].format(**fmt)
-        self.export_dir = p["export_dir"].format(**fmt)
+        # optional: detected cells (export) and the copy target of `export --copy`
+        self.cells_dir = p.get("cells_dir", "").format(**fmt)
+        self.export_dir = p.get("export_dir", f"{self.work_dir}/export").format(**fmt)
         params = p["registration_params"]
         self.registration_params = params if os.path.isabs(params) else os.path.join(base, params)
         r = c["registration"]
         self.dir_pattern = r["dir_pattern"]
         self.channel_glob = r["channel_glob"]
-        self.raw_ch0_glob = r["raw_ch0_glob"]
+        self.raw_ch0_glob = r.get("raw_ch0_glob", "")
         self.voxel_um = float(r["voxel_um"])
         self.registration_atlas_um = float(r.get("registration_atlas_um", 20.0))
         self.params = pd.read_csv(self.registration_params, dtype=str).set_index("brain")

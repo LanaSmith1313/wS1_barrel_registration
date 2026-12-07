@@ -1,4 +1,6 @@
-# Cell distribution brains (cFos, Cre lines): brainreg to perens_lsfm_mouse_20um, Spotiflow detections. Relative paths are relative to this file.
+# Settings used in the paper for the cell-distribution brains (cFos, Cre lines): brainreg to perens_lsfm_mouse_20um
+# (20 um), cells detected with Spotiflow. Paths are those of the lab server; see config_example.toml for what each
+# entry means.
 
 [paths]
 # Allen + Blue Brain barrel atlas (brainglobe): needs annotation.tiff
@@ -11,9 +13,9 @@ registration_annotation = "/raid0/lmsmith/brainglobe/perens_lsfm_mouse_20um_expo
 # experiment root; {data_root} can be used in the entries below
 data_root = "/mnt/lsens-analysis/lana_smith/cfos_simplified"
 # brain table: column "brain" plus any columns used in registration.dir_pattern
-registration_params = "examples/registration_params_cell_distribution.csv"
+registration_params = "registration_params_cell_distribution.csv"
 # where everything is written (flatmap crop, template, one folder per brain, summaries)
-work_dir = "/raid0/lmsmith/local_barrel_reg/D2_repo"
+work_dir = "/raid0/lmsmith/barrel_registration"
 # detected cells (export step): <cells_dir>/<ID>/downsampled.points
 cells_dir = "{data_root}/detection_results/spotiflow_lsfm_v6_scratch_preds"
 # copy target of `export --copy`

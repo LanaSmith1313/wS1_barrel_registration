@@ -1,7 +1,7 @@
 """Bottom of the barrel row (the L4/L5 boundary) in ch0, per column of the brain's own flatmap.
 
-The same detection as barrel_bottom() in the brain-space depth analysis used elsewhere in the paper
-(brain_space_depth/columns.py), with the same parameters:
+The barrels are brighter than the layers below them in the autofluorescence channel. Along a column the profile rises
+to a peak in L4 and drops below it; the bottom is placed halfway down this drop.
 
 - Columns are grouped into 100 um patches. The patch profiles are pooled over 200 um (about one barrel plus septum, so
   every pooled profile contains barrel).
@@ -11,12 +11,11 @@ The same detection as barrel_bottom() in the brain-space depth analysis used els
   the profile has fallen halfway from the peak to the trough (linear between bins).
 - Patches without a peak are filled from their neighbours, and the estimate is median-smoothed over the surface.
 
-Two things differ, because D2 has its own columns and its own cortex bottom:
+Columns and depth:
 
-- A column is a patch of the own flatmap (voxels along the Laplace streamlines). In the paper it was the voxels whose
-  nearest pia point lies in a surface patch.
+- A column is a patch of the brain's own flatmap (voxels along the Laplace streamlines).
 - Normalised depth is depth below the (closed) image pia divided by the brain's white-matter depth at that flat
-  position (`bw` in register.py). In the paper it was d_pia / (d_pia + d_wm) to the registered cortex bottom.
+  position (`bw` in register.py).
 
 The result is converted to um below the image pia per flat pixel (normalised bottom x white-matter depth) and smoothed
 with a 50 um Gaussian to remove the steps between 100 um patches.
@@ -31,7 +30,7 @@ POOL_RADIUS_UM = 200.0  # BARREL_POOL_RADIUS_UM
 PROFILE_BIN = 0.02  # BARREL_PROFILE_BIN (normalised depth)
 PEAK_RANGE = (0.25, 0.6)  # BARREL_PEAK_RANGE (normalised depth)
 MAX_NORM_DEPTH = 1.25
-CH0_SIGMA_UM = 14.0  # ch0 smoothing of the paper: 0.7 voxels at 20 um
+CH0_SIGMA_UM = 14.0  # ch0 smoothing: 0.7 voxels at 20 um
 SMOOTH_UM = 50.0  # flat-plane smoothing of the per-pixel bottom
 
 
