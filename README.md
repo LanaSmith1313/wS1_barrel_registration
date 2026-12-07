@@ -1,4 +1,4 @@
-# wS1 barrel registration (method D2)
+# wS1 barrel registration 
 
 Local registration of the mouse whisker barrel field (wS1, SSp-bfd) in cleared light-sheet brains.
 
