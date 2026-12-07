@@ -4,10 +4,6 @@ barrelreg names the barrels of the mouse whisker barrel field (wS1) in a cleared
 voxel of the barrel field an Allen CCF coordinate. The coordinate comes from the barrels found in the brain's own
 autofluorescence channel (ch0), not from the whole-brain registration.
 
-The figures are in [figures/](figures/). They are drawn from a registered brain by `scripts/make_doc_figures.py`.
-The mathematics of the matching (search, CPD, Hungarian matching, leave-one-out, thin-plate splines) is explained in
-[methods_explained.md](methods_explained.md).
-
 ## Why it is needed
 
 - **A whole-brain registration has no barrel information.** It aligns the brain to the atlas by its overall shape and
@@ -17,13 +13,11 @@ The mathematics of the matching (search, CPD, Hungarian matching, leave-one-out,
 
 ## The steps
 
-![Pipeline](figures/0_pipeline.png)
-
 **1. Whole-brain registration** (brainreg to any atlas with Allen region IDs, at 20 or 10 µm). It is used only to
 find the hemisphere, the rough position of SSp-bfd, and the pia and white-matter surfaces. Its barrel placement is not
 used.
 
-**2. The brain's own flatmap** ([figure](figures/1_own_flatmap.png)).
+**2. The brain's own flatmap**.
 - A depth coordinate is solved between the registered pia (0) and white matter (1), a Laplace equation on a 20 µm
   crop.
 - Every cortical voxel is followed along the depth gradient (its streamline) to the L4 level, and the L4 surface is
@@ -32,7 +26,7 @@ used.
   of this brain's cortex.
 - Everything is then interpolated to 10 µm.
 
-**3. The fixed template** ([figure](figures/2_template.png)), built once from the CCF.
+**3. The fixed template**, built once from the CCF.
 - The atlas L4 barrels (`allen_mouse_bluebrain_barrels_10um`) are drawn in the Blue Brain flatmap of the CCF and
   mapped linearly onto an L4 plane with the same convention and origin as step 2.
 - The template therefore starts at the same place as the brain's flatmap, and the fit only has to correct the
@@ -70,7 +64,7 @@ maxima and watershed. The blob centres are the landmarks; at this point they hav
 **7. Warp.** A thin-plate spline through the matched barrel centres, with stiffness chosen by leave-one-out. Outside
 the barrel field it blends into a near-affine fit.
 
-**8. Back to 3D** ([figure](figures/3_depth_mapping.png)).
+**8. Back to 3D**.
 - Each voxel takes the template barrel whose convex hull in the flat plane contains its corrected flat position, so
   the columns follow the streamlines. This is how the Blue Brain barrel annotation defines a column; where two hulls
   overlap, the nearest barrel wins.
@@ -98,12 +92,6 @@ missing; the columns there simply start lower, with the correct layer. `surface_
 fraction of the L4 band whose depth changed by more than 30 µm; intact hemispheres are near 0.02–0.06, notched ones
 above 0.1.
 
-## Example result
-
-![Overview of one registered brain](figures/example_overview.png)
-
-![Flat L4 view of one hemisphere: initial placement, matches, corrected barrels](figures/example_flat_fit.png)
-
 ## Limits
 
 - **No ground truth for the names.** Barrel names come from the matching criterion. Whisker responses recorded on
@@ -113,3 +101,11 @@ above 0.1.
   show up as low contrast after the fit.
 - **Layer boundaries are partly approximate.** The L4/L5 boundary is seen in the image (barrel bottom); the others
   come from the three-anchor mapping.
+
+## References
+
+- Bolaños-Puchet S, et al. (2024). [ADD: full reference]. Barrel annotation and flatmap of the Allen CCF.
+- Myronenko A, Song X (2010). Point set registration: Coherent Point Drift. *IEEE TPAMI* 32:2262–2275.
+- Kuhn HW (1955). The Hungarian method for the assignment problem. *Naval Research Logistics Quarterly* 2:83–97.
+- Bookstein FL (1989). Principal warps: thin-plate splines and the decomposition of deformations. *IEEE TPAMI*
+  11:567–585.

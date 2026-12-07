@@ -17,8 +17,6 @@ For every brain you get:
   They come from the barrel matches, not from the whole-brain registration.
 - **Optionally, a table of detected cells** in the barrel field with their barrel, layer and CCF position.
 
-![Example result](docs/figures/example_overview.png)
-
 ## Installation
 
 barrelreg needs Python ≥ 3.11 and runs on Linux and macOS.
@@ -228,8 +226,7 @@ Per hemisphere:
 5. Every voxel takes the barrel column it lies in, and its depth is mapped onto the atlas column at three anchors (pia,
    L4/L5 boundary, white matter), which gives its CCF position.
 
-The details, with figures, are in [docs/how_it_works.md](docs/how_it_works.md), and the matching mathematics in
-[docs/methods_explained.md](docs/methods_explained.md).
+The details are in [docs/how_it_works.md](docs/how_it_works.md).
 
 **Limits.** Barrel names come from the fit; there is no independent ground truth except physiology (for example
 whisker responses on a probe track). CCF coordinates are given only in and around the barrel field. A fit can fail

@@ -6,4 +6,3 @@ config.toml
 *.tif
 *.tiff
 *.png
-!docs/figures/*.png
