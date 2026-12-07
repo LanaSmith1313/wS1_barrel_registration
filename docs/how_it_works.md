@@ -92,16 +92,6 @@ missing; the columns there simply start lower, with the correct layer. `surface_
 fraction of the L4 band whose depth changed by more than 30 µm; intact hemispheres are near 0.02–0.06, notched ones
 above 0.1.
 
-## Limits
-
-- **No ground truth for the names.** Barrel names come from the matching criterion. Whisker responses recorded on
-  probe tracks through the registered barrels are the best independent check.
-- **CCF coordinates only in and around the barrel field.** Elsewhere the fields are NaN.
-- **Some fits fail.** Lesions, tears, or a whole-brain registration more than ~600 µm off can make a fit fail; these
-  show up as low contrast after the fit.
-- **Layer boundaries are partly approximate.** The L4/L5 boundary is seen in the image (barrel bottom); the others
-  come from the three-anchor mapping.
-
 ## References
 
 - Bolaños-Puchet S, et al. (2024). [ADD: full reference]. Barrel annotation and flatmap of the Allen CCF.

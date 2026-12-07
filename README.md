@@ -26,12 +26,12 @@ git clone https://github.com/LanaSmith1313/wS1_barrel_registration.git
 cd wS1_barrel_registration
 conda create -n barrelreg python=3.11 -y
 conda activate barrelreg
-pip install -e .
+pip install .
 ```
 
 This installs numpy, scipy, scikit-image, pandas, tifffile, matplotlib, pillow and h5py. If some of your cell
 detections are in raw image coordinates instead of brainreg's `downsampled.points`, also run
-`pip install -e ".[rawpoints]"` (adds brainglobe-space).
+`pip install ".[rawpoints]"` (adds brainglobe-space).
 
 ### Barrel atlas (once)
 
@@ -222,10 +222,6 @@ Per hemisphere:
    L4/L5 boundary, white matter), which gives its CCF position.
 
 The details are in [docs/how_it_works.md](docs/how_it_works.md).
-
-**Limits.** Barrel names come from the fit; there is no independent ground truth except physiology (for example
-whisker responses on a probe track). CCF coordinates are given only in and around the barrel field. A fit can fail
-with large lesions or a whole-brain registration more than ~600 µm off; these fits are flagged by `contrast_after`.
 
 ## Citation
 
