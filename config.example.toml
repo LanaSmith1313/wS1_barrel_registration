@@ -30,3 +30,33 @@ raw_ch0_glob = "{data_root}/{brain}/ch0/*.tiff"
 voxel_um = 20.0
 # voxel size of the registration atlas (um): 20 for Perens, 10 for allen_mouse_bluebrain_barrels_10um
 registration_atlas_um = 20.0
+
+[fit]
+# "default": the full pipeline (candidate fits, report, review page, final export); "aster": the source repository's
+# single fit per brain with its original settings (no wide search, depth choice, sharpening, review)
+profile = "default"
+# hemispheres fitted (brainglobe value 1 = left, 2 = right); profile default fits one: [1] or [2]
+hemispheres = [1]
+# default profile: unsharp-mask amounts fitted (0 = not sharpened); each one is a candidate per image channel
+sharpen = [0, 1]
+# default profile: mask large lesions and their rims (off unless brains are damaged)
+lesion_mask = false
+# image channels fitted (default: every channel present)
+# channels = [0, 1]
+# fits run in parallel (15-30 GB RAM each) and OMP threads per fit
+jobs = 4
+threads = 4
+
+[tracks]
+# probe tracks (brainglobe segmentation, below each brainreg folder), shown in the report and on the review page
+glob = "segmentation/sample_space/tracks/**/*.points"
+# optional probe table (mouse_name, probe_id, target_area); tracks with target_area == target get a paper figure
+# insertions = "probe_insertion_info.csv"
+target = "wS1"
+
+[export]
+# optional: copy each mouse's final fit into its session folders ({data_root} and {mouse} are filled in)
+# anatomy_glob = "{data_root}/{mouse}/{mouse}_*/Anatomy"
+anatomy_subdir = "wS1_barrel_registration"
+# mouse id = first group of this regex on the brain id (AB164 -> AB164, MH030cmdii -> MH030)
+mouse_regex = "^([A-Za-z]+\\d+)"

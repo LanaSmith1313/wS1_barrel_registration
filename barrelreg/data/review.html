@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
 <style>
 /* One page per brain: Compare (fits on one canvas, flicker A/B, probe barrel per fit, decide) and Seed (guided clicking
-   with a live similarity fit through the seeds). Built by scripts/review_gui.py; data in brains/<ID>.json. */
+   with a live similarity fit through the seeds). Built by `python -m barrelreg review` (barrelreg/review.py); data in brains/<ID>.json. */
 :root {
   --bg: #f3f4f2; --panel: #ffffff; --ink: #1c211f; --muted: #5f6964; --line: #d9ddd9;
   --accent: #0f7b6c; --accent-soft: #d8efea; --good: #1a7f37; --bad: #b42318; --warn: #9a6700;
@@ -432,7 +432,7 @@ function renderCompareSide() {
       ${dec === "use_local" && p.variant !== S.A ? `<p class="help" style="margin:0 0 6px">Current decision: ${esc((m.variants.find((v) => v.id === p.variant) || {}).label || p.variant)}.</p>` : ""}
       ${p && p.note && staleNote(p) ? `<div class="oldnote">Earlier note (other decision): <s>${esc(p.note)}</s> <button class="sbtn" id="keepNote">Keep it</button></div>` : ""}
       <label class="help" for="note">Note for this decision</label><textarea id="note" placeholder="What you see, or what to try next">${p && p.note && !staleNote(p) ? esc(p.note) : ""}</textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="sbtn warn" id="reqSharp" ${canWrite ? "" : "disabled"}>Request sharpened refit</button>${d.seed ? `<button class="sbtn" id="goSeed">Seed this brain →</button>` : ""}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${d.seed ? `<button class="sbtn" id="goSeed">Seed this brain →</button>` : ""}</div>
       <div class="msg" id="msg"></div></div>
     <details class="info box"><summary>What the measures mean</summary><dl>
       <dt>Match</dt><dd>Atlas barrels paired with a tissue barrel in the fit.</dd>
@@ -445,7 +445,6 @@ function renderCompareSide() {
   $("#side").querySelectorAll(".decide button").forEach((b) => b.onclick = () => decide(b.dataset.d));
   $("#note").addEventListener("change", (e) => saveNote(e.target.value));
   const kn = $("#keepNote"); if (kn) kn.onclick = () => saveNote(p.note);
-  $("#reqSharp").onclick = () => request("sharpen");
   const gs = $("#goSeed"); if (gs) gs.onclick = () => { S.tab = "seed"; render(); };
 }
 const noteKey = (p) => decisionOf(p) === "use_local" ? p.variant : decisionOf(p);
@@ -472,7 +471,7 @@ function saveNote(t) {
 }
 async function request(kind) {
   const b = S.b; const body = { brain: b, kind, at: new Date().toISOString() };
-  DB.requests[b] = body; if (await write("requests", b, body)) setMsg((kind === "sharpen" ? "Sharpened refit requested. " : "Fit requested. ") + (db && db.local ? `Saved to db/requests/${b}.json: run scripts/run_variants.sh ${kind === "sharpen" ? "sharpen" : "seeded"} for it, then rebuild the page.` : "Claude runs it and the fits appear here.")); renderList();
+  DB.requests[b] = body; if (await write("requests", b, body)) setMsg("Seeded fit requested. " + (db && db.local ? "Stop the review (Ctrl+C) and run python -m barrelreg -c config.toml again: it fits the seeded brains and reopens this page." : "The fits appear here once they are run.")); renderList();
 }
 
 /* ------------------------------------------------------------------ seed tab */
@@ -556,8 +555,8 @@ $("#brainSel").onchange = (e) => select(e.target.value);
 window.addEventListener("resize", () => { if (V.cv) mountCanvas(); });
 
 /* ------------------------------------------------------------------ storage: claude.ai page database, else the local server */
-const NOSAVE = "Decisions and seeds can't be saved in this view. Open the page on claude.ai, or locally with: python scripts/review_server.py <page folder>";
-async function localDb() {  // scripts/review_server.py: JSON files in <page folder>/db/<collection>/<id>.json
+const NOSAVE = "Decisions and seeds can't be saved in this view. Open the page on claude.ai, or locally with: python -m barrelreg -c config.toml review";
+async function localDb() {  // barrelreg/review.py serve(): JSON files in <page folder>/db/<collection>/<id>.json
   try { if (!(await fetch("api/ping", { cache: "no-store" })).ok) return null; } catch (e) { return null; }
   const subs = {};
   const pull = async (col) => {

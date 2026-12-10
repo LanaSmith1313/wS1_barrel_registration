@@ -15,3 +15,21 @@ channel_glob = "downsampled_*ch_{ch}.tiff"
 raw_ch0_glob = "{data_root}/figure_brains/{brain}/raw_fullres/*_ch_0.tif"
 voxel_um = 10.0
 registration_atlas_um = 10.0
+
+[fit]
+profile = "default"
+hemispheres = [1]
+sharpen = [0, 1]
+lesion_mask = false
+jobs = 12
+threads = 2
+
+[tracks]
+glob = "segmentation/sample_space/tracks/**/*.points"
+insertions = "/raid0/lmsmith/local_barrel_reg/D2_neuropixels/probe_insertion_info_from_axel.csv"
+target = "wS1"
+
+[export]
+anatomy_glob = "/mnt/lsens-analysis/Axel_Bisi/data/{mouse}/{mouse}_*/Anatomy"
+anatomy_subdir = "wS1_barrel_registration"
+mouse_regex = "^((AB|MH)\\d+)"
