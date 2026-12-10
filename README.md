@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/figures/logo.svg" width="96" alt="logo"></p>
+<p align="center"><img src="docs/figures/logo.svg" width="120" alt="logo"></p>
 
 # wS1 barrel registration
 
