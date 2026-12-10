@@ -15,12 +15,61 @@ checked by eye and, where needed, corrected from barrel centres placed by the us
 
 ```bash
 pip install .
-cp config.example.toml config.toml        # edit the input and output paths
+cp config.example.toml config.toml        # then set inputs and outputs (see Configuration)
 python -m barrelreg -c config.toml convert-flatmap
 python -m barrelreg -c config.toml build-template
 ```
 
 The last two commands prepare the atlas template and are run once.
+
+## Configuration
+
+All inputs and outputs are set in `config.toml` (copied from `config.example.toml`, which documents every entry).
+Relative paths are relative to the configuration file.
+
+**Inputs**
+
+```toml
+[paths]
+atlas_dir = "/data/atlas/allen_mouse_bluebrain_barrels_10um_v1.0"  # barrel atlas (brainglobe)
+flatmap_nrrd = "/data/atlas/flatmap_float.nrrd"                       # Blue Brain flatmap of the CCF
+data_root = "/data/experiment"                     # experiment root, usable as {data_root} below
+registration_params = "brains.csv"                 # table of brains: column "brain" + columns used in dir_pattern
+
+[registration]
+dir_pattern = "{data_root}/{brain}/registration"   # brainreg output folder of each brain
+channel_glob = "downsampled_*C{ch}.tiff"           # downsampled image channels in that folder (0 = autofluorescence)
+voxel_um = 20.0                                    # voxel size of the brainreg output (10 or 20)
+
+[tracks]                                           # optional
+glob = "segmentation/sample_space/tracks/**/*.points"   # probe tracks below each brainreg folder
+insertions = "probe_insertions.csv"                # mouse_name, probe_id, target_area
+```
+
+The brain table lists one brain per row; any extra column can be used in `dir_pattern`:
+
+```
+brain,bending_energy_weight,grid_spacing
+MS261,0.7,-40
+```
+
+**Outputs**
+
+```toml
+[paths]
+work_dir = "/data/barrel_registration"             # all results
+
+[export]                                           # optional: copy each mouse's final fit to its session folders
+anatomy_glob = "{data_root}/{mouse}/{mouse}_*/Anatomy"
+```
+
+| Output | Content |
+|---|---|
+| `<work_dir>/<brain>/barrels_corrected_full.tif` | barrel identity per voxel, in brainreg sample space |
+| `<work_dir>/<brain>/ccf_field_{0,1,2}.tif` | corrected Allen CCF coordinates per voxel |
+| `<work_dir>/<brain>/h1/metrics.json` | fit quality |
+| `<work_dir>/<brain>/report/<brain>_report.pdf` | candidate fits and one figure per probe track |
+| `<work_dir>/final/final_registration_table.csv` | decision and fit quality per brain |
 
 ## Usage
 
@@ -32,14 +81,6 @@ The command fits every brain, writes the reports, and serves the review interfac
 (on a remote server, forward the port with `ssh -L 8000:localhost:8000 <server>`). After a review session, stop the
 server (Ctrl+C) and run the command again: requested seeded fits are computed, and once every brain is decided the
 final export is written. Set `profile = "aster"` in `config.toml` to run the original single-fit method instead.
-
-## Inputs and outputs
-
-| | |
-|---|---|
-| **Inputs** | brainreg output per brain (registered atlas, deformation fields, downsampled image channels); a table of brains (csv); optionally, probe tracks (brainglobe segmentation) |
-| **Outputs** (`<work_dir>/<brain>/`) | `barrels_corrected_full.tif`: barrel identity per voxel, in sample space<br>`ccf_field_{0,1,2}.tif`: corrected Allen CCF coordinates<br>`h1/metrics.json`: fit quality<br>`report/<brain>_report.pdf`: fits and probe-track figures |
-| **Summary** | `<work_dir>/final/final_registration_table.csv`: decision and fit quality per brain |
 
 ## Review interface
 

@@ -1,61 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="620" height="590" viewBox="0 0 620 590" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="580" height="540" viewBox="0 0 580 540">
+  <style>
+    .t { font-family: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .m { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; }
+    .title { font-size: 15px; font-weight: 600; fill: #1c211f; }
+    .sub { font-size: 12.5px; fill: #5f6964; }
+    .num { font-size: 12px; fill: #5f6964; }
+    .tag { font-size: 10.5px; letter-spacing: .06em; }
+    .lab { font-size: 11.5px; fill: #5f6964; }
+  </style>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#5f6964"/>
     </marker>
   </defs>
-  <rect width="620" height="590" fill="#FFFFFF"/>
+  <rect width="580" height="540" rx="8" fill="#f3f4f2"/>
 
   <!-- input -->
-  <rect x="40" y="20" width="270" height="62" rx="10" fill="#F4F5F7" stroke="#718096" stroke-width="1.5"/>
-  <text x="175" y="46" text-anchor="middle" font-size="15" font-weight="bold" fill="#2D3748">Input</text>
-  <text x="175" y="67" text-anchor="middle" font-size="12.5" fill="#4A5568">brainreg registration of each brain</text>
+  <rect x="30" y="24" width="300" height="64" rx="6" fill="#ffffff" stroke="#d9ddd9"/>
+  <rect x="30" y="24" width="4" height="64" fill="#5f6964"/>
+  <text x="50" y="51" class="t title">Input</text>
+  <text x="50" y="72" class="t sub">brainreg registration of each brain</text>
 
-  <!-- 1 fit -->
-  <rect x="40" y="122" width="270" height="62" rx="10" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.5"/>
-  <text x="175" y="148" text-anchor="middle" font-size="15" font-weight="bold" fill="#1A365D">1  Automatic fit</text>
-  <text x="175" y="169" text-anchor="middle" font-size="12.5" fill="#2C5282">candidate fits per image channel</text>
+  <!-- 01 fit -->
+  <rect x="30" y="122" width="300" height="64" rx="6" fill="#ffffff" stroke="#d9ddd9"/>
+  <rect x="30" y="122" width="4" height="64" fill="#0f7b6c"/>
+  <text x="50" y="149" class="m num">01</text>
+  <text x="76" y="149" class="t title">Automatic fit</text>
+  <text x="76" y="170" class="t sub">candidate fits per image channel</text>
+  <text x="318" y="143" text-anchor="end" class="m tag" fill="#0f7b6c">AUTO</text>
 
-  <!-- 2 report -->
-  <rect x="40" y="224" width="270" height="62" rx="10" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.5"/>
-  <text x="175" y="250" text-anchor="middle" font-size="15" font-weight="bold" fill="#1A365D">2  Report</text>
-  <text x="175" y="271" text-anchor="middle" font-size="12.5" fill="#2C5282">fits, quality metrics, probe tracks</text>
+  <!-- 02 report -->
+  <rect x="30" y="220" width="300" height="64" rx="6" fill="#ffffff" stroke="#d9ddd9"/>
+  <rect x="30" y="220" width="4" height="64" fill="#0f7b6c"/>
+  <text x="50" y="247" class="m num">02</text>
+  <text x="76" y="247" class="t title">Report</text>
+  <text x="76" y="268" class="t sub">fits, quality metrics, probe tracks</text>
+  <text x="318" y="241" text-anchor="end" class="m tag" fill="#0f7b6c">AUTO</text>
 
-  <!-- 3 review -->
-  <rect x="40" y="326" width="270" height="62" rx="10" fill="#FFF5EB" stroke="#DD6B20" stroke-width="1.8"/>
-  <text x="175" y="352" text-anchor="middle" font-size="15" font-weight="bold" fill="#7B341E">3  Review</text>
-  <text x="175" y="373" text-anchor="middle" font-size="12.5" fill="#9C4221">compare fits by eye, decide per brain</text>
+  <!-- 03 review -->
+  <rect x="30" y="318" width="300" height="64" rx="6" fill="#ece4fa" stroke="#6d3fc0"/>
+  <text x="50" y="345" class="m num" style="fill:#6d3fc0">03</text>
+  <text x="76" y="345" class="t title">Review</text>
+  <text x="76" y="366" class="t sub">compare fits, decide per brain</text>
+  <text x="318" y="339" text-anchor="end" class="m tag" fill="#6d3fc0">USER</text>
 
   <!-- seeded fit -->
-  <rect x="400" y="326" width="190" height="62" rx="10" fill="#FFF5EB" stroke="#DD6B20" stroke-width="1.8" stroke-dasharray="5 3"/>
-  <text x="495" y="352" text-anchor="middle" font-size="15" font-weight="bold" fill="#7B341E">Seeded fit</text>
-  <text x="495" y="373" text-anchor="middle" font-size="12.5" fill="#9C4221">from clicked barrel centres</text>
+  <rect x="392" y="318" width="160" height="64" rx="6" fill="#ffffff" stroke="#6d3fc0" stroke-dasharray="4 3"/>
+  <text x="408" y="345" class="t title">Seeded fit</text>
+  <text x="408" y="366" class="t sub">from clicked barrels</text>
 
-  <!-- 4 export -->
-  <rect x="40" y="446" width="270" height="62" rx="10" fill="#EAF7EF" stroke="#2F855A" stroke-width="1.5"/>
-  <text x="175" y="472" text-anchor="middle" font-size="15" font-weight="bold" fill="#1C4532">4  Final export</text>
-  <text x="175" y="493" text-anchor="middle" font-size="12.5" fill="#276749">barrel and CCF maps per brain</text>
+  <!-- 04 export -->
+  <rect x="30" y="446" width="300" height="64" rx="6" fill="#0f7b6c"/>
+  <text x="50" y="473" class="m num" style="fill:#d8efea">04</text>
+  <text x="76" y="473" class="t title" fill="#ffffff" style="fill:#ffffff">Final export</text>
+  <text x="76" y="494" class="t sub" style="fill:#d8efea">barrel and CCF maps per brain</text>
 
   <!-- arrows -->
-  <g stroke="#4A5568" stroke-width="1.6" fill="none" marker-end="url(#arr)">
-    <line x1="175" y1="82" x2="175" y2="120"/>
-    <line x1="175" y1="184" x2="175" y2="222"/>
-    <line x1="175" y1="286" x2="175" y2="324"/>
-    <line x1="175" y1="388" x2="175" y2="444"/>
-    <line x1="310" y1="344" x2="398" y2="344"/>
-    <line x1="400" y1="370" x2="312" y2="370"/>
+  <g stroke="#5f6964" stroke-width="1.4" fill="none" marker-end="url(#a)">
+    <line x1="180" y1="88" x2="180" y2="120"/>
+    <line x1="180" y1="186" x2="180" y2="218"/>
+    <line x1="180" y1="284" x2="180" y2="316"/>
+    <line x1="180" y1="382" x2="180" y2="444"/>
+    <line x1="330" y1="338" x2="390" y2="338"/>
+    <line x1="392" y1="364" x2="332" y2="364"/>
   </g>
-  <text x="355" y="336" text-anchor="middle" font-size="11.5" fill="#4A5568">seed</text>
-  <text x="355" y="385" text-anchor="middle" font-size="11.5" fill="#4A5568">new fits</text>
-  <text x="187" y="420" font-size="11.5" fill="#4A5568">fit or global registration chosen</text>
-
-  <!-- legend -->
-  <g font-size="12" fill="#4A5568">
-    <rect x="40" y="545" width="14" height="14" rx="3" fill="#EBF4FF" stroke="#2B6CB0"/>
-    <text x="61" y="556">automatic</text>
-    <rect x="150" y="545" width="14" height="14" rx="3" fill="#FFF5EB" stroke="#DD6B20"/>
-    <text x="171" y="556">human in the loop</text>
-    <rect x="310" y="545" width="14" height="14" rx="3" fill="#EAF7EF" stroke="#2F855A"/>
-    <text x="331" y="556">output</text>
-  </g>
+  <text x="361" y="330" text-anchor="middle" class="m lab">seed</text>
+  <text x="361" y="379" text-anchor="middle" class="m lab">refit</text>
+  <text x="192" y="418" class="t lab">fit or global registration chosen</text>
 </svg>
