@@ -4,7 +4,7 @@ Refines the registration of the barrel field in cleared light-sheet mouse brains
 registration, the atlas barrels are fitted onto the barrels visible in each brain's layer 4. Fits are checked by eye
 in a review page, and can be redone from a few barrel centres clicked by hand (seeded fit).
 
-<img src="docs/figures/workflow.svg" width="360" alt="workflow">
+<img src="docs/figures/workflow.svg" width="480" alt="workflow">
 
 ## Install
 
