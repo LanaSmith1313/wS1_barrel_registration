@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/figures/logo.svg" width="120" alt="logo"></p>
 
-# barrelreg: local barrel field registration
+# *barrelreg*: local barrel field registration
 
 Refines the registration of the barrel field in cleared light-sheet mouse brains. It starts from a whole-brain
 registration to a reference atlas made with [brainglobe](https://brainglobe.info)
@@ -11,9 +11,9 @@ Brain barrel atlas
 ([Bolaños-Puchet, Teska et al., 2024](https://doi.org/10.1101/2023.08.24.554204)). Fits are checked by eye in a
 review page, and can be redone from a few barrel centres clicked by hand (seeded fit).
 
-<p align="center"><img src="docs/figures/workflow.svg" width="440" alt="workflow"></p>
+<p align="center"><img src="docs/figures/workflow_diagram.svg" width="330" alt="workflow"></p>
 
-<p align="center"><img src="docs/figures/example_MH013.png" width="760" alt="example"></p>
+<p align="center"><img src="docs/figures/example_AB149.png" width="760" alt="example"></p>
 
 Example brain: barrels of the whole-brain registration (dashed) and after refinement (solid), in a flattened view of
 the barrel field (white ellipses: barrels detected in the brain), and the refined barrel columns in a coronal section.
@@ -79,4 +79,30 @@ For each brain, in `<work_dir>/<brain>/`:
 
 ![seed](docs/figures/review_seed.png)
 
-More details in the [wiki](https://github.com/abisi/wS1_barrel_registration/wiki).
+## Documentation
+
+Methods, quality metrics, outputs, the review page and troubleshooting are described in the
+[wiki](https://github.com/abisi/wS1_barrel_registration/wiki).
+
+## Issues and contributions
+
+Report problems or questions in the [issue tracker](https://github.com/abisi/wS1_barrel_registration/issues). Pull
+requests are welcome.
+
+## Credits
+
+Method by Lana Smith ([LanaSmith1313/wS1_barrel_registration](https://github.com/LanaSmith1313/wS1_barrel_registration)),
+extended by Axel Bisi (review page, seeded fits, end-to-end workflow). Built on
+[brainglobe](https://brainglobe.info) and the Blue Brain barrel atlas and flatmap.
+
+## Citation
+
+If you use *barrelreg*, please cite this repository and the barrel atlas it relies on:
+
+> Bolaños-Puchet S., Teska A., et al. (2024). Enhancement of brain atlases with laminar coordinate systems: Flatmaps
+> and barrel column annotations. bioRxiv. https://doi.org/10.1101/2023.08.24.554204
+
+and brainreg for the whole-brain registration:
+
+> Tyson A. L., Vélez-Fort M., et al. (2022). Accurate determination of marker location within whole-brain microscopy
+> images. *Scientific Reports* 12, 867. https://doi.org/10.1038/s41598-021-04676-9
