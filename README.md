@@ -13,10 +13,10 @@ review page, and can be redone from a few barrel centres clicked by hand (seeded
 
 <p align="center"><img src="docs/figures/workflow.svg" width="440" alt="workflow"></p>
 
-<p align="center"><img src="docs/figures/example_AB161.png" width="760" alt="example"></p>
+<p align="center"><img src="docs/figures/example_MH013.png" width="760" alt="example"></p>
 
 Example brain: barrels of the whole-brain registration (dashed) and after refinement (solid), in a flattened view of
-the barrel field (white outlines: barrels detected in the brain), and the refined barrel columns in a coronal section.
+the barrel field (white ellipses: barrels detected in the brain), and the refined barrel columns in a coronal section.
 
 **Requirements**: Python ≥ 3.11, a brainreg registration per brain (10 or 20 µm voxels, any atlas with Allen region
 IDs); about 15–30 GB RAM and 1 hour per fit.
