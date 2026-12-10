@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/figures/logo.svg" width="120" alt="logo"></p>
 
-# Barrel field volume registration
+# barrelreg: local barrel field registration
 
 Refines the registration of the barrel field in cleared light-sheet mouse brains. It starts from a whole-brain
 registration to a reference atlas made with [brainglobe](https://brainglobe.info)
