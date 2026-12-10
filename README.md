@@ -1,51 +1,58 @@
-# wS1 barrel registration
+# wS1 Barrel Registration
 
-**Goal**: name the whisker barrel (A1 … E8, Alpha–Delta) of every voxel of the barrel field in cleared light-sheet
-brains. A whole-brain registration (brainreg) misplaces barrels by 0.5–1.5 barrels; this fits the atlas barrel map
-onto the barrels visible in each brain's own L4, with a human check of every fit.
+Refinement of the barrel field registration in cleared light-sheet mouse brains.
 
-## Steps
+## Overview
 
-```mermaid
-flowchart LR
-    A[brainreg output] --> B[Fit<br/>4 candidates per brain]
-    B --> C[Report]
-    C --> D{Review page<br/>human}
-    D -- use a fit / global --> F[Final export]
-    D -- seed: click barrels --> E[Seeded fit]
-    E --> D
-```
+Whole-brain atlas registration (brainreg) places the primary whisker somatosensory cortex (wS1) correctly but
+misplaces individual barrels by up to one or two barrel widths. This package refines the registration of the barrel
+field: it detects the barrels in each brain's own layer 4 and warps the atlas barrel map onto them. Every fit is
+checked by eye and, where needed, corrected from barrel centres placed by the user.
 
-## Run
+<p align="center"><img src="docs/figures/workflow.svg" width="520" alt="Workflow"></p>
+
+## Installation
 
 ```bash
 pip install .
-cp config.example.toml config.toml        # set the paths
-python -m barrelreg -c config.toml convert-flatmap && python -m barrelreg -c config.toml build-template   # once
-python -m barrelreg -c config.toml        # rerun after each review until every brain is decided
+cp config.example.toml config.toml        # edit the input and output paths
+python -m barrelreg -c config.toml convert-flatmap
+python -m barrelreg -c config.toml build-template
 ```
 
-The command fits, writes the reports, then serves the review page at http://localhost:8000. Decide each brain or seed
-it, Ctrl+C, rerun: seeded fits run, and once all brains are decided the final export is written.
+The last two commands prepare the atlas template and are run once.
 
-## Input / output
+## Usage
 
-- **In**: brainreg output per brain (registered atlas, deformation fields, downsampled channels); a brain table (csv);
-  optional probe tracks (brainglobe segmentation).
-- **Out**, in `<work_dir>/<brain>/`: `barrels_corrected_full.tif` (barrel per voxel, sample space),
-  `ccf_field_{0,1,2}.tif` (corrected Allen CCF position), `h1/metrics.json`, `report/<brain>_report.pdf`;
-  `<work_dir>/final/final_registration_table.csv`.
+```bash
+python -m barrelreg -c config.toml
+```
 
-## Review page
+The command fits every brain, writes the reports, and serves the review interface at `http://localhost:8000`
+(on a remote server, forward the port with `ssh -L 8000:localhost:8000 <server>`). After a review session, stop the
+server (Ctrl+C) and run the command again: requested seeded fits are computed, and once every brain is decided the
+final export is written. Set `profile = "aster"` in `config.toml` to run the original single-fit method instead.
 
-Compare the fits on the brain's L4 image and decide:
+## Inputs and outputs
+
+| | |
+|---|---|
+| **Inputs** | brainreg output per brain (registered atlas, deformation fields, downsampled image channels); a table of brains (csv); optionally, probe tracks (brainglobe segmentation) |
+| **Outputs** (`<work_dir>/<brain>/`) | `barrels_corrected_full.tif`: barrel identity per voxel, in sample space<br>`ccf_field_{0,1,2}.tif`: corrected Allen CCF coordinates<br>`h1/metrics.json`: fit quality<br>`report/<brain>_report.pdf`: fits and probe-track figures |
+| **Summary** | `<work_dir>/final/final_registration_table.csv`: decision and fit quality per brain |
+
+## Review interface
+
+**Compare fits.** The candidate fits are overlaid on the brain's layer 4 image, with their quality metrics. The user
+selects a fit, keeps the global registration, or requests a seeded fit.
 
 ![Compare fits](docs/figures/review_compare.png)
 
-Or seed: click a few barrel centres, then request a seeded fit:
+**Seed.** The user clicks the centres of a few visible barrels; these replace the automatic search in a new fit.
 
 ![Seed](docs/figures/review_seed.png)
 
-Details: [wiki](https://github.com/abisi/wS1_barrel_registration/wiki). Changes from the source repository
-([LanaSmith1313/wS1_barrel_registration](https://github.com/LanaSmith1313/wS1_barrel_registration), kept as
-`profile = "aster"`): [releases](https://github.com/abisi/wS1_barrel_registration/releases).
+## Documentation
+
+Methods, quality metrics, outputs and troubleshooting are described in the
+[wiki](https://github.com/abisi/wS1_barrel_registration/wiki).
