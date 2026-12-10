@@ -4,8 +4,10 @@
 
 Refines the registration of the barrel field in cleared light-sheet mouse brains. It starts from a whole-brain
 registration to a reference atlas made with [brainglobe](https://brainglobe.info)
-([brainreg](https://github.com/brainglobe/brainreg)), then fits the atlas barrels onto the barrels visible in each
-brain's layer 4. The barrel annotations come from the Blue Brain barrel atlas
+([brainreg](https://github.com/brainglobe/brainreg)), then registers a local volume centred on the barrel field to
+the atlas barrel field annotations, using the barrels visible in the brain itself. The result is a barrel column
+identity and a corrected atlas position for every voxel of that volume. The barrel annotations come from the Blue
+Brain barrel atlas
 ([Bolaños-Puchet, Teska et al., 2024](https://doi.org/10.1101/2023.08.24.554204)). Fits are checked by eye in a
 review page, and can be redone from a few barrel centres clicked by hand (seeded fit).
 
@@ -13,8 +15,8 @@ review page, and can be redone from a few barrel centres clicked by hand (seeded
 
 <p align="center"><img src="docs/figures/example_AB161.png" width="760" alt="example"></p>
 
-Example brain: barrels of the whole-brain registration (dashed) and after refinement (solid) on the brain's layer 4
-image (white outlines: barrels detected in the image), and the refined barrel columns in a coronal section.
+Example brain: barrels of the whole-brain registration (dashed) and after refinement (solid), in a flattened view of
+the barrel field (white outlines: barrels detected in the brain), and the refined barrel columns in a coronal section.
 
 **Requirements**: Python ≥ 3.11, a brainreg registration per brain (10 or 20 µm voxels, any atlas with Allen region
 IDs); about 15–30 GB RAM and 1 hour per fit.
