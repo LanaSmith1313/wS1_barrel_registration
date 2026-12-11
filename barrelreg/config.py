@@ -1,4 +1,4 @@
-"""Paths, profile and per-brain registration lookup, read from a TOML file (see config.example.toml).
+"""Paths, profile and per-brain registration lookup, read from a TOML settings file (see config_example.toml).
 
 Minimal config: [paths] brainreg (one brainreg output folder per brain, {brain} = brain ID) and work_dir. Everything else
 has a default: the barrel atlas and the atlas brainreg used come from brainglobe (downloaded on first use), the voxel
@@ -59,7 +59,7 @@ class Config:
             c = tomllib.load(f)
         self.path = os.path.abspath(path)
         base = os.path.dirname(self.path)
-        p = c["paths"]
+        p = {k: os.path.expanduser(v) if isinstance(v, str) else v for k, v in c["paths"].items()}
         rel = lambda x: x if not x or os.path.isabs(x) else os.path.join(base, x)
         self.data_root = p.get("data_root", "")
         fmt = dict(data_root=self.data_root)
@@ -173,14 +173,30 @@ class Config:
         return f"{self.work_dir}/flatmap_atlas_crop_lo.npy"
 
     @property
-    def template_built(self):
+    def built_template(self):
         """Where build-template writes the template."""
         return f"{self.work_dir}/template.npz"
 
     @property
     def template_file(self):
         """The template in use: one built in work_dir, else the one shipped with the package."""
-        return self.template_built if os.path.exists(self.template_built) else TEMPLATE
+        return self.built_template if os.path.exists(self.built_template) else TEMPLATE
+
+    def brain_dir(self, bid):
+        """Fit outputs of a brain, as in the source repository: <work_dir>/<brain>/ (h1/, h2/, volumes, figures).
+        A candidate fit of the default profile goes to <work_dir>/<brain>/candidates/<name>/ (same layout): the
+        pipeline sets BARRELREG_OUT_DIR for it."""
+        return os.environ.get("BARRELREG_OUT_DIR") or f"{self.work_dir}/{bid}"
+
+    def home_dir(self, bid):
+        """<work_dir>/<brain>: the chosen fit, candidates/, report/, chosen.json."""
+        return f"{self.work_dir}/{bid}"
+
+    def candidates_dir(self, bid):
+        return f"{self.home_dir(bid)}/candidates"
+
+    def report_dir(self, bid):
+        return f"{self.home_dir(bid)}/report"
 
     @property
     def review_dir(self):

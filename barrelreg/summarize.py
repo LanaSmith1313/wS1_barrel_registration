@@ -8,7 +8,8 @@ from .plotting import contact_sheet
 
 COLUMNS = ["brain", "hemisphere", "l4_depth_um", "n_matched", "err_initial_um", "err_tps_loo_um", "contrast_initial",
            "contrast_after", "dice_initial", "dice_after", "n_candidates_agree", "margin_to_other_naming",
-           "naming_ambiguous", "jac_min", "ccf_label_agreement", "ccf_c2_in_c2"]
+           "naming_ambiguous", "jac_min", "ccf_label_agreement", "ccf_c2_in_c2", "l4_bottom_found_frac",
+           "surface_bridged_frac", "field_check"]
 
 
 def summarize(cfg, ids, fail_contrast=0.3):
@@ -28,7 +29,7 @@ def summarize(cfg, ids, fail_contrast=0.3):
     df = pd.DataFrame(rows, columns=COLUMNS)
     df.to_csv(f"{cfg.work_dir}/summary.csv", index=False)
     if pngs:
-        contact_sheet(pngs, labels, f"{cfg.work_dir}/contact_sheet_D2.png")
+        contact_sheet(pngs, labels, f"{cfg.work_dir}/contact_sheet.png")
     ok = df.contrast_after >= fail_contrast
     print(f"{len(df)} hemispheres, {int((~ok).sum())} failed (contrast after < {fail_contrast}); medians over the rest: "
           f"{df[ok].n_matched.median():.1f} matched, LOO {df[ok].err_tps_loo_um.median():.0f} um, "

@@ -6,4 +6,4 @@ config.toml
 *.tif
 *.tiff
 *.png
-!docs/figures/*.png
+!barrelreg/data/template.npz

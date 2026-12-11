@@ -34,6 +34,8 @@ def main(argv=None):
     ap.add_argument("-c", "--config", default="config.toml")
     ap.add_argument("step", nargs="?", default="auto", help=" | ".join(STEPS))
     ap.add_argument("brains", nargs="*", help="brain IDs (default: all in registration_params)")
+    ap.add_argument("-j", "--jobs", type=int, help="fit / run: fits in parallel, one process each (default: [fit] jobs)")
+    ap.add_argument("--threads", type=int, help="OMP threads per fit (default: [fit] threads)")
     ap.add_argument("--hemisphere", type=int, choices=[1, 2], help="run: only this hemisphere (1 left, 2 right)")
     ap.add_argument("--force", action="store_true", help="fit / report / review: redo what already exists")
     ap.add_argument("--port", type=int, default=8000, help="review: port of the local server")
@@ -44,6 +46,7 @@ def main(argv=None):
     if a.step not in STEPS:  # `python -m barrelreg -c config.toml AB147 AB151`: brains only, workflow end to end
         a.brains, a.step = [a.step] + a.brains, "auto"
     cfg = Config(a.config)
+    cfg.jobs, cfg.threads = a.jobs or cfg.jobs, a.threads or cfg.threads
     os.makedirs(cfg.work_dir, exist_ok=True)
     ids = a.brains or list(cfg.params.index)
     if a.step in ("auto", "fit", "refit", "run"):
@@ -56,6 +59,10 @@ def main(argv=None):
     elif a.step == "build-template":
         from .template import build
         build(cfg)
+    elif a.step == "run" and a.jobs and a.jobs > 1:  # one process per brain, a.jobs at a time
+        from .pipeline import run_jobs
+        run_jobs(cfg, [(b, None, {}, f"{cfg.work_dir}/logs/{b}.log") for b in ids])
+        print(f"done; logs in {cfg.work_dir}/logs/")
     elif a.step == "run":
         from .register import run
         for b in ids:
@@ -132,9 +139,16 @@ def auto(cfg, ids, a):
         fit(cfg, ids)
         print("== summary", flush=True)
         summarize(cfg, ids)
-        print("== export", flush=True)
-        a.no_cells = a.no_cells or not cfg.cells_dir
-        export(cfg, [b for b in ids if os.path.exists(f"{cfg.home_dir(b)}/barrels_corrected_full.tif")], a)
+        done = [b for b in ids if os.path.exists(f"{cfg.home_dir(b)}/barrels_corrected_full.tif")]
+        has = lambda b: bool(cfg.cells_dir) and any(os.path.exists(f"{cfg.cells_dir}/{b}/{f}")
+                                                    for f in ("downsampled.points", "ch1.csv"))
+        cells = [] if a.no_cells else [b for b in done if has(b)]
+        no_cells = [b for b in done if b not in cells]
+        for todo, nc, what in ((cells, False, "with cells"), (no_cells, True, "no cells")):
+            if todo:
+                print(f"== export, {what}: {' '.join(todo)}", flush=True)
+                a.no_cells = nc
+                export(cfg, todo, a)
         return
     from .final import finalize
     from .report import report, stale

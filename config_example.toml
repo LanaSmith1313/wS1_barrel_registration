@@ -1,4 +1,7 @@
-# Copy to config.toml and edit. Relative paths are relative to this file. Only [paths] brainreg and work_dir are needed.
+# barrelreg settings. Copy to config.toml and edit. Relative paths are relative to this file.
+# Only [paths] brainreg and work_dir are needed; everything else has a default. The settings used in the paper are in
+# examples/ (cell_distribution.toml: profile aster, brainreg to perens_lsfm_mouse_20um; neuropixels.toml: profile
+# default, brainreg to allen_mouse_bluebrain_barrels_10um).
 
 [paths]
 # brainreg output folder of each brain; {brain} = the brain ID, * allowed (e.g. "/data/*/{brain}/registration").

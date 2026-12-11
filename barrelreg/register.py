@@ -1,5 +1,5 @@
-"""D2 per brain: D's barrel matching on the brain's OWN flatmap, a coarse registration, and the fixed 2D Blue
-Brain barrel template, ending in Allen CCF through the barrel matches.
+"""Barrel registration of one brain: the barrels found in the brain's own flatmap are matched to the fixed 2D Blue
+Brain barrel template, which gives every voxel of the barrel field a barrel and an Allen CCF position.
 
 1. coarse step: brainreg to perens_lsfm_mouse_20um or any other atlas with Allen region IDs (sample space asr, 20 or
    10 um). Used only for the hemisphere, the rough SSp-bfd area and the pia / white-matter surfaces.
@@ -9,7 +9,7 @@ Brain barrel template, ending in Allen CCF through the barrel matches.
    interpolated to a 10 um grid (ch0 upsampled linearly).
 3. image L4: depth is measured below the IMAGE pia, from the surface closed with a 400 um ball so that notches, dents
    and tears do not pull the slab and the layers into them. The bottom of the barrel row (L4/L5 boundary) is found in
-   ch0 per column of the own flatmap, as in the brain-space depth analysis of the paper (l4bottom.py). The slab is
+   ch0 per column of the own flatmap (l4bottom.py). The slab is
    sampled at a fixed offset above that bottom, so it follows the brain's own L4. Two candidate offsets (best
    band-pass contrast; best coarse match to the barrel pattern); the full fit runs at both and the offset with more
    matched barrels wins.

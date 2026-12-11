@@ -5,7 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "barrelreg"
 version = "0.2.0"
-description = "Local registration of the mouse wS1 barrel field in cleared light-sheet brains (method D2)"
+description = "Local registration of the mouse wS1 barrel field in cleared light-sheet brains"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",

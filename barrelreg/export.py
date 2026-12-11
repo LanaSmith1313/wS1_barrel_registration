@@ -1,7 +1,7 @@
 """Per mouse: overview figure, detected cells -> CCF (kept if in SSp-bfd), optional copy of the results.
 
 Cells: <cells_dir>/<ID>/downsampled.points (brainreg downsampled space, asr, same for every registration parameter set)
--> D2 ccf_field (nearest voxel, as brainreg does) -> CCF 10 um voxel. A cell is kept as wS1 when its CCF voxel lies in
+-> ccf_field (nearest voxel, as brainreg does) -> CCF 10 um voxel. A cell is kept as wS1 when its CCF voxel lies in
 SSp-bfd (barrels, their layers, and SSp-bfd1-6b between them). fit_ok = False for hemispheres whose fit failed
 (contrast after < FAIL_CONTRAST); those cells are kept but should not be used.
 Hemispheres: brainglobe value 1 = left (high axis 2), 2 = right.
@@ -83,8 +83,8 @@ def cells(cfg, bid, met):
     hv = np.zeros(len(P), int)
     hv[inb] = np.asarray(hem[tuple(v[inb].T)]) if inb.any() else 0
     lab = tifffile.imread(f"{od}/barrels_corrected_full.tif")
-    d2 = np.zeros(len(P), int)
-    d2[inb] = lab[tuple(v[inb].T)]
+    sample_bar = np.zeros(len(P), int)
+    sample_bar[inb] = lab[tuple(v[inb].T)]
     i = np.where(ws1)[0]
     acr, name, layer = structure_info(sid[i])
     bar = collapse(sid[i])
@@ -95,7 +95,7 @@ def cells(cfg, bid, met):
         ccf_um_0=ccf[i, 0] * 10, ccf_um_1=ccf[i, 1] * 10, ccf_um_2=ccf[i, 2] * 10,
         structure_id=sid[i], structure_acronym=acr, structure_name=name,
         barrel=[BARREL_NAMES[b - 1] if b > 0 else "septa/other" for b in bar], layer=layer,
-        d2_sample_space_barrel=[BARREL_NAMES[b - 1] if b > 0 else "" for b in d2[i]],
+        sample_space_barrel=[BARREL_NAMES[b - 1] if b > 0 else "" for b in sample_bar[i]],
         fit_ok=[bool(met.get(h, {}).get("fit_ok", False)) for h in hv[i]]))
     # for comparison: cells in SSp-bfd under the plain coarse registration (atlas.points; -1 if absent)
     try:

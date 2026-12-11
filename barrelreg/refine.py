@@ -1,4 +1,4 @@
-"""Segmentation-free refinement of a D2 fit by barrel contrast (BARRELREG_REFINE=1).
+"""Segmentation-free refinement of a fit by barrel contrast (BARRELREG_REFINE=1).
 
 The point matching depends on the image barrels found by local maxima + watershed; where those fragment or merge
 (AB133: barrels clearly visible, 18 of 33 matched, field squeezed into the top) the fit follows few points. Here the
