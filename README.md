@@ -2,6 +2,8 @@
 
 # *barrelreg*: local barrel field registration
 
+**Documentation: [lanasmith1313.github.io/wS1_barrel_registration](https://lanasmith1313.github.io/wS1_barrel_registration/)**
+
 Refines the registration of the barrel field in cleared light-sheet mouse brains. It starts from a whole-brain
 registration to a reference atlas made with [brainglobe](https://brainglobe.info)
 ([brainreg](https://github.com/brainglobe/brainreg)), then registers a local volume centred on the barrel field to
@@ -193,6 +195,9 @@ When every brain is decided, *Export final results* writes `<work_dir>/final/`. 
 a fit: [docs/verification.md](docs/verification.md).
 
 ## Documentation
+
+The full documentation is online at [lanasmith1313.github.io/wS1_barrel_registration](https://lanasmith1313.github.io/wS1_barrel_registration/); the same pages are in
+`docs/`:
 
 | | |
 |---|---|
