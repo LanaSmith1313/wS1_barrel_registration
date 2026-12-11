@@ -32,3 +32,7 @@ raw_ch0_glob = "{data_root}/{brain}/ch0/*.tiff"
 voxel_um = 20.0
 # voxel size of the registration atlas (um): 20 for Perens, 10 for allen_mouse_bluebrain_barrels_10um
 registration_atlas_um = 20.0
+
+[fit]
+# the paper's fits: one fit per hemisphere, both hemispheres, with the original settings
+profile = "aster"

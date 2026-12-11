@@ -39,14 +39,29 @@ from scipy import ndimage
 
 from . import pointset as ps
 from .atlas import BARREL_NAMES, BFD_IDS, C2, ISO_IDS, L4_BFD_IDS, SEPTA, collapse
+from .config import open_volume
 from .flatmap import Flat, flat_frame, hull_columns, laplace_depth, trace_to_level
-from .imageproc import artefact_mask, bandpass, contrast, l4_bandpass, segment, tissue_mask_padded
+from .imageproc import artefact_mask, bandpass, contrast, l4_bandpass, lesion_mask, segment, tissue_mask_padded
 from .l4bottom import barrel_bottom
 from .plotting import coronal_figure, flat_fit_figure
+from .refine import refine as contrast_refine
 from .search import BP, brute_force, masked_corr, similarity_points, synth, znorm
 
 PIX = 10.0  # flat pixel and working voxel, um
-OFFSETS_UM = list(range(-300, 75, 25))  # slab centre relative to the image L4 bottom (negative = above it)
+# slab centre relative to the image L4 bottom (negative = above it); BARRELREG_OFFSETS_RANGE=lo,hi widens it
+_orng = [int(v) for v in os.environ.get("BARRELREG_OFFSETS_RANGE", "-300,50").split(",")]
+OFFSETS_UM = list(range(_orng[0], _orng[1] + 25, 25))
+# rescue runs: BARRELREG_CH = image channel (default 0); BARRELREG_FIT_OFFSETS = comma list of L4 offsets (um) fitted
+# instead of the contrast / pattern picks (the fit with most matched barrels wins, as for the two picks)
+IMG_CH = int(os.environ.get("BARRELREG_CH", "0"))
+PICK = os.environ.get("BARRELREG_PICK", "matches")  # how to choose among fitted slab depths: matches | contrast
+FIT_OFFSETS = [int(v) for v in os.environ.get("BARRELREG_FIT_OFFSETS", "").split(",") if v.strip()]
+# BARRELREG_LESION=1: mask large lesions with their rims (imageproc.lesion_mask) in the fitted slabs, so the search and
+# the matching use only the barrels around them
+LESION = os.environ.get("BARRELREG_LESION", "") == "1"
+# BARRELREG_CONTRAST_REFINE=1: after the matched fit, re-rank the search placements by barrel contrast and move the
+# atlas barrel landmarks to maximise it (barrelreg/refine.py); kept when it beats the matched fit by > 0.02
+CREFINE = os.environ.get("BARRELREG_CONTRAST_REFINE", "") == "1"
 # Offsets searched for the best band-pass contrast and for the best match to the barrel pattern. Over 36 AB/MH
 # hemispheres the contrast peaked at -25 / -50 um in 33; the 2 peaks at -200 / -250 um were L2/3 texture (AB082 left
 # then fitted a slab at 300 um depth, contrast after 0.98 -> 0.35). The pattern peaked at -25 to -100 um in 30 of 36.
@@ -55,11 +70,73 @@ PATTERN_RANGE = (-150, -25)
 TIE_CORR = 0.02  # candidates within this warped correlation of the best are treated as tied
 MAX_T = 600  # search shift range (um)
 SCALES = (0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4)
-NEAR_UM = 1000  # flat coordinates are computed this far around the registered SSp-bfd
+MAX_R, STEP_R, STEP_T, TOPK, REFINE = 20, 2.5, 40, 5, False
+if os.environ.get("BARRELREG_SEARCH", "") == "wide":
+    # wider search: rotation +-30 deg (7/48 hemispheres sat on the +-20 bound), scale 0.6-1.5, shift +-800 um, 8
+    # candidates, each polished on a fine local grid (scale +-0.05, rotation +-3 deg, shift +-50 um)
+    MAX_T, SCALES = 800, tuple(np.round(np.arange(0.6, 1.5 + 1e-6, 0.1), 2))
+    MAX_R, STEP_R, STEP_T, TOPK, REFINE = 30, 3.0, 50, 8, True
+# flat coordinates are computed this far around the registered SSp-bfd, inside a crop with this margin; both larger
+# with BARRELREG_NEAR_UM / BARRELREG_MARGIN_UM when the global registration is off (barrels near the edge of the slab)
+NEAR_UM = int(os.environ.get("BARRELREG_NEAR_UM", "1000"))
+MARGIN_UM = int(os.environ.get("BARRELREG_MARGIN_UM", "700"))
 CCF_NX = 1140  # CCF 10 um, axis 2 (mirror: x -> CCF_NX - 1 - x)
 WORK_UM = 20.0  # grid of the Laplace / streamline step
 SURF_CLOSE_UM = 400  # surface damage narrower than ~2x this is bridged when measuring depth below the pia
 SURF_OPEN_UM = 75  # structures thinner than ~2x this (detached membranes) are not surface
+# BARRELREG_DEBUG=1: every intermediate step of a hemisphere is saved to h<hv>/debug.npz (2D) and debug3d.npz (crop
+# volumes), for scripts/brain_report.py. Off by default; the fit itself is unchanged.
+DEBUG = os.environ.get("BARRELREG_DEBUG", "") == "1"
+# BARRELREG_SEEDS=<json>: {brain: {"points_flat_rc": {barrel name: [row, col]}}} (template flat grid, 10 um px; from the
+# seed page). For a seeded brain the search is replaced by one placement: the similarity transform (least squares,
+# scale + rotation + shift) taking the atlas centroids of the seeded barrels onto the clicked points. Point matching,
+# TPS and the depth choice then run as usual; the contrast refinement is skipped (it can jump back to a wrong placement).
+# BARRELREG_SHARPEN=<amount>[,<sigma_um>]: unsharp mask on both image channels before everything else
+# (I + amount * (I - Gaussian(I, sigma))), for blurred brains (MH015). Default sigma 60 um.
+_sh = [float(v) for v in os.environ.get("BARRELREG_SHARPEN", "").split(",") if v.strip()]
+SHARPEN = (_sh[0], _sh[1] if len(_sh) > 1 else 60.0) if _sh else None
+SEEDS = json.load(open(os.environ["BARRELREG_SEEDS"])) if os.environ.get("BARRELREG_SEEDS") else {}
+
+
+def seed_placement(Ac, ksA, pts, centre):
+    """Similarity (Umeyama, no reflection) atlas centroids of the seeded barrels -> clicked points, in the
+    brute_force parametrisation: (scale, rotation deg, dy um, dx um) about `centre`. Also the residual per seed (um)."""
+    idx = {int(k): i for i, k in enumerate(ksA)}
+    names = [n for n in pts if n in BARREL_NAMES and BARREL_NAMES.index(n) + 1 in idx]
+    if len(names) < 3:
+        raise RuntimeError(f"need >= 3 seeds on atlas barrels, got {names}")
+    X = np.array([Ac[idx[BARREL_NAMES.index(n) + 1]] for n in names]) - centre
+    Y = np.array([pts[n] for n in names], float) - centre
+    mx, my = X.mean(0), Y.mean(0)
+    Xc, Yc = X - mx, Y - my
+    U, S_, Vt = np.linalg.svd(Yc.T @ Xc)
+    D = np.diag([1.0, np.sign(np.linalg.det(U @ Vt))])
+    R = U @ D @ Vt
+    sc = float(np.trace(np.diag(S_) @ D) / (Xc ** 2).sum())
+    d = my - sc * R @ mx
+    res = np.linalg.norm(X @ (sc * R).T + d - Y, axis=1) * PIX
+    return sc, float(np.degrees(np.arctan2(R[1, 0], R[0, 0]))), float(d[0] * PIX), float(d[1] * PIX), names, res
+DBG = {}
+
+
+def dbg(prefix="", **kw):
+    if DEBUG:
+        for k, v in kw.items():
+            v = np.asarray(v)
+            if v.dtype == np.float64 and v.ndim == 3:
+                v = v.astype(np.float32)
+            DBG[prefix + k] = v
+
+
+def dbg_save(od):
+    if not DEBUG:
+        return
+    d2 = {k: v for k, v in DBG.items() if not k.startswith("v_")}  # v_ = crop volumes (float16 to keep it small)
+    d3 = {k: (v.astype(np.float16) if v.dtype in (np.float32, np.float64) else v) for k, v in DBG.items()
+          if k.startswith("v_")}
+    np.savez_compressed(f"{od}/debug.npz", **d2)
+    np.savez_compressed(f"{od}/debug3d.npz", **d3)
+    DBG.clear()
 
 
 def up(x, order, UP):
@@ -86,17 +163,17 @@ def block_mean(x, UP):
 
 
 # ----------------------------------------------------------------------------- geometry
-def crop20(reg, hv, vox, dn, margin_um=700):
+def crop20(reg, hv, vox, dn, margin_um=None):
     """Box around the largest registered SSp-bfd component of hemisphere hv (sample voxels of size vox); the box
     lengths are multiples of dn so it splits into 20 um blocks."""
-    atl = tifffile.memmap(f"{reg}/registered_atlas.tiff")
-    hem = tifffile.memmap(f"{reg}/registered_hemispheres.tiff")
+    atl = tifffile.memmap(f"{reg}/registered_atlas.tiff", mode="r")
+    hem = tifffile.memmap(f"{reg}/registered_hemispheres.tiff", mode="r")
     keep = np.isin(np.asarray(atl[::4, ::4, ::4]), BFD_IDS) & (np.asarray(hem[::4, ::4, ::4]) == hv)
     lab, n = ndimage.label(keep)
     sz = np.bincount(lab.ravel())
     sz[0] = 0
     pts = np.argwhere(lab == sz.argmax()) * 4
-    margin = int(round(margin_um / vox))
+    margin = int(round((MARGIN_UM if margin_um is None else margin_um) / vox))
     shape = np.array(atl.shape)
     lo = np.maximum(pts.min(0) - margin, 0)
     hi = np.minimum(pts.max(0) + 4 + margin, shape)
@@ -141,14 +218,24 @@ def prep(cfg, bid, hv):
     UP = int(WORK_UM / PIX)  # 10 um voxels per 20 um flatmap voxel
     reg = cfg.reg_dir(bid)
     sl = crop20(reg, hv, VOX, DN)
-    A = np.asarray(tifffile.memmap(f"{reg}/registered_atlas.tiff")[sl]).astype(np.int64)
-    H = np.asarray(tifffile.memmap(f"{reg}/registered_hemispheres.tiff")[sl])
-    I = np.asarray(tifffile.memmap(cfg.ds_file(reg, 0))[sl]).astype(np.float32)
+    A = np.asarray(tifffile.memmap(f"{reg}/registered_atlas.tiff", mode="r")[sl]).astype(np.int64)
+    H = np.asarray(tifffile.memmap(f"{reg}/registered_hemispheres.tiff", mode="r")[sl])
+    chans = cfg.channels(reg)
+    if IMG_CH not in chans:
+        raise RuntimeError(f"image channel {IMG_CH} (BARRELREG_CH) not available; channels found: {chans}")
+    I = np.asarray(tifffile.memmap(cfg.ds_file(reg, IMG_CH), mode="r")[sl]).astype(np.float32)
+    # every other available channel, to score each fit on every image (fits on different channels are then compared on
+    # the same footing); a brain with one channel is scored on that one only
+    I2 = {c: np.asarray(tifffile.memmap(cfg.ds_file(reg, c), mode="r")[sl]).astype(np.float32) for c in chans if c != IMG_CH}
+    if SHARPEN:
+        amt, sig = SHARPEN
+        shp = lambda x: np.maximum(x + amt * (x - ndimage.gaussian_filter(x, sig / VOX)), 0)
+        I, I2 = shp(I), {c: shp(x) for c, x in I2.items()}
     A20, H20 = A[::DN, ::DN, ::DN], H[::DN, ::DN, ::DN]
     # deformation-field check: field (mm) -> registration-atlas voxel -> annotation == registered atlas
     ann = cfg.registration_atlas()
     sub = (slice(None, None, 3),) * 3
-    fld = np.stack([np.asarray(tifffile.memmap(f"{reg}/deformation_field_{i}.tiff")[sl][sub]) for i in range(3)], -1)
+    fld = np.stack([np.asarray(tifffile.memmap(f"{reg}/deformation_field_{i}.tiff", mode="r")[sl][sub]) for i in range(3)], -1)
     pv = np.rint(fld * 1000 / cfg.registration_atlas_um).astype(int)
     inb = (pv >= 0).all(-1) & (pv < np.array(ann.shape)).all(-1) & (A[sub] > 0)
     chk = float(np.mean(np.asarray(ann[tuple(pv[inb].T)]) == A[sub][inb]))
@@ -174,11 +261,13 @@ def prep(cfg, bid, hv):
     print(f"  h{hv}: crop {[(s.start, s.stop) for s in sl]}, field check {chk:.3f}, Laplace info {info}, "
           f"u0 {u0:.3f} (registered L4 {u0_reg:.3f}), {len(pts)} streamlines ({int(bad.sum())} not converged)  "
           f"({time.time() - t0:.0f}s)", flush=True)
+    dbg(sl=[[s.start, s.stop] for s in sl], field_check=chk, u0=u0, u0_reg=u0_reg, stream_start=pts[::25],
+        stream_end=P[::25], stream_bad=bad[::25], v_A20=A20.astype(np.int32), v_u20=u, v_l4_20=l4_20, v_F20=F20)
     # 10 um working grid
     if DN == 1:
-        atl, ch0, hem = up(A20, 0, UP), up(I, 1, UP), up(H20, 0, UP)
+        atl, ch0, hem, ch_other = up(A20, 0, UP), up(I, 1, UP), up(H20, 0, UP), {c: up(x, 1, UP) for c, x in I2.items()}
     else:
-        atl, ch0, hem = A, I, H
+        atl, ch0, hem, ch_other = A, I, H, I2
     hemi = hem == hv
     Fu = np.stack([up(F20f[..., k], 1, UP) for k in range(2)], -1)
     Fu[~(up(have, 0, UP) & up(near20, 0, UP))] = np.nan
@@ -188,7 +277,9 @@ def prep(cfg, bid, hv):
     dreg = (ndimage.distance_transform_edt(np.pad(atl > 0, pw, mode="edge"))[pw:-pw, pw:-pw, pw:-pw] * PIX).astype(np.float32)
     l4band = tissue & hemi & np.isfinite(Fu[..., 0]) & (np.abs(depth - 450) <= 75)
     bridged = float(np.mean(depth[l4band] - depth_raw[l4band] > 30)) if l4band.any() else 0.0
-    return dict(sl=sl, atl=atl, ch0=ch0, hemi=hemi, F=Fu, tissue=tissue, depth=depth, dreg=dreg, near=up(near20, 0, UP),
+    dbg(v_atl=atl.astype(np.int32), v_ch0=ch0, v_depth=depth, v_depth_raw=depth_raw, v_tissue=tissue, v_F=Fu,
+        v_hemi=hemi, v_dreg=dreg, surface_bridged_frac=bridged)
+    return dict(sl=sl, atl=atl, ch0=ch0, ch_other=ch_other, hemi=hemi, F=Fu, tissue=tissue, depth=depth, dreg=dreg, near=up(near20, 0, UP),
                 surface_bridged_frac=bridged,
                 ctx=np.isin(atl, ISO_IDS) & hemi,
                 field_check=chk, u0=u0, laplace_info=int(info), n_nonconv=int(bad.sum()))
@@ -241,6 +332,7 @@ def run_hemi(cfg, bid, hv, od):
 
     bw_pia, bw_thick = flat_max(depth[mw]), flat_max(P["dreg"][mw])
     bw = np.maximum(bw_pia, bw_thick)
+    dbg(bw_pia=bw_pia, bw_thick=bw_thick, bw=bw, flat_lo=flat.lo, flat_shape=flat.shape)
 
     # image L4 bottom (L4/L5 boundary) per flat pixel, and every voxel's depth relative to it
     bot, bot_norm, bot_patches = barrel_bottom(P["ch0"], depth, G, good, flat, bw)
@@ -249,6 +341,7 @@ def run_hemi(cfg, bid, hv, od):
     b_img = ndimage.map_coordinates(bot, fi.T, order=1, mode="nearest")
     rel = np.full(depth.shape, np.nan, np.float32)
     rel[region] = depth[region] - b_img
+    dbg(bot=bot, bot_norm=bot_norm, v_rel=rel, v_region=region, v_good=good)
 
     # image L4 slab at offsets from that bottom: two candidate offsets, full fit at both, more matched barrels wins
     fieldd = ndimage.binary_dilation(foot, iterations=10)
@@ -269,23 +362,39 @@ def run_hemi(cfg, bid, hv, od):
             fx[~v_d] = 0
             pat[d] = brute_force(fx[::4, ::4], mov[::4, ::4], (foot15 & v_d)[::4, ::4], PIX * 4, centre / 4, topk=1,
                                  max_t=MAX_T, step_t=80, step_r=5, max_r=10, scales=(0.8, 0.9, 1.0, 1.1))[0][0]
+    dbg(offsets=OFFSETS_UM, stack_img=np.stack([stack[d][0] for d in OFFSETS_UM]),
+        stack_valid=np.stack([stack[d][1] for d in OFFSETS_UM]), con_d=list(con), con_v=list(con.values()),
+        pat_d=list(pat), pat_v=list(pat.values()), alab=alab, cols=cols, foot=foot, mov=mov, centre=centre)
     ksA, Ac, areaA = ps.atlas_points(cols)
     U, V = cols.shape
     gy, gx = np.mgrid[0:U, 0:V]
     grid = np.c_[gy.ravel(), gx.ravel()].astype(float)
+
+    seed = None
+    if bid in SEEDS:
+        seed = seed_placement(Ac, ksA, SEEDS[bid].get("points_flat_rc", SEEDS[bid]), centre)
+        print(f"  h{hv} SEEDED placement from {seed[4]}: scale {seed[0]:.3f}, rot {seed[1]:.1f} deg, shift "
+              f"{seed[2]:.0f},{seed[3]:.0f} um; seed residuals {np.round(seed[5]).astype(int).tolist()} um", flush=True)
 
     def fit_at(d4):
         ks = [d for d in OFFSETS_UM if abs(d - d4) <= 25]
         l4 = np.mean([stack[d][0] for d in ks], 0)
         valid = np.all([stack[d][1] for d in ks], 0)
         art = artefact_mask(l4, valid, foot15)
+        if LESION:
+            art |= lesion_mask(l4, valid, foot15)
         l4f = np.where(art, np.median(l4[valid & ~art]), l4)
         v2 = valid & ~art
         bpA = l4_bandpass(l4f, valid, fieldd)
         mask = foot15 & v2
         fix = znorm(bandpass(l4f, valid, *BP), mask)
         fix[~v2] = 0
-        tops = brute_force(fix[::2, ::2], mov[::2, ::2], mask[::2, ::2], PIX * 2, centre / 2, max_t=MAX_T, scales=SCALES)
+        if seed is not None:
+            tops = [(np.nan,) + seed[:4]]
+            brute_force.last_all = np.array([[np.nan, *seed[:4]]])
+        else:
+            tops = brute_force(fix[::2, ::2], mov[::2, ::2], mask[::2, ::2], PIX * 2, centre / 2, max_t=MAX_T,
+                               scales=SCALES, max_r=MAX_R, step_r=STEP_R, step_t=STEP_T, topk=TOPK, refine=REFINE)
         # segment around the atlas field placed by the best search candidate (the identity can be ~600 um off)
         c0, sc, ang, dy, dx = tops[0]
         th = np.deg2rad(ang)
@@ -293,14 +402,22 @@ def run_hemi(cfg, bid, hv, od):
         cols_s = ndimage.affine_transform(cols, Mi, offset=centre - Mi @ (centre + np.array([dy, dx]) / PIX), order=0)
         roi = v2 & ndimage.binary_dilation((cols > 0) | (cols_s > 0), iterations=25)
         blobs, Bc, areaB, _ = segment(bpA, roi)
+        p = f"o{d4}_"
+        dbg(p, l4=l4, valid=valid, art=art, bpA=bpA, fix=fix, mask=mask, search_all=brute_force.last_all,
+            tops=np.array(tops), cols_s=cols_s, roi=roi, blobs=blobs, Bc=Bc, areaB=areaB)
         print(f"  h{hv} L4 slab {d4:+d} um from the L4 bottom, {len(Bc)} blobs, {len(Ac)} atlas barrels, "
               f"top search corr {[round(t[0], 3) for t in tops]}  ({time.time() - t0:.0f}s)", flush=True)
         cands = []
-        for c0, sc, ang, dy, dx in tops:
+        for j, (c0, sc, ang, dy, dx) in enumerate(tops):
             T_sim = similarity_points(Ac, sc, ang, np.array([dy, dx]) / PIX, centre)
-            T_aff, *_ = ps.cpd_affine(Bc, T_sim, w=0.3, s2=16.0)
-            T_nr, _ = ps.cpd_nonrigid(Bc, T_aff, beta=25.0, lam=3.0, w=0.3, s2=9.0)
+            try:
+                T_aff, *_ = ps.cpd_affine(Bc, T_sim, w=0.3, s2=16.0)
+                T_nr, _ = ps.cpd_nonrigid(Bc, T_aff, beta=25.0, lam=3.0, w=0.3, s2=9.0)
+            except np.linalg.LinAlgError:  # degenerate point set (few blobs at an extreme slab depth): skip candidate
+                print(f"   candidate {j}: point matching degenerate, skipped", flush=True)
+                continue
             ia, ib = ps.hungarian(T_nr, Bc, ps.GATE_PX, areaA, areaB)
+            dbg(f"{p}c{j}_", T_sim=T_sim, T_aff=T_aff, T_nr=T_nr, ia_h=ia, ib_h=ib)
             if len(ia) < 6:
                 continue
             for _ in range(3):
@@ -320,6 +437,7 @@ def run_hemi(cfg, bid, hv, od):
             Xa, *_ = np.linalg.lstsq(Ph, Bc[ib], rcond=None)
             affres = float(np.median(np.linalg.norm(Ph @ Xa - Bc[ib], axis=1)) * PIX)
             cands.append(dict(corr=corr, ia=ia, ib=ib, wl=wl, affres=affres, search=(c0, sc, ang, dy, dx)))
+            dbg(f"{p}c{j}_", ia=ia, ib=ib, corr=corr, affres=affres, wl=wl, search=(c0, sc, ang, dy, dx))
             print(f"   candidate search corr {c0:.3f} (scale {sc}, rot {ang}, shift {dy:.0f},{dx:.0f} um): "
                   f"{len(ia)} matched, affine residual {affres:.0f} um -> warped corr {corr:.3f}", flush=True)
         if not cands:
@@ -333,20 +451,32 @@ def run_hemi(cfg, bid, hv, od):
         bar0 = (best["wl"] > 0) & (best["wl"] < SEPTA)
         same = [c for c in cands if c is not best and (c["wl"][bar0] == best["wl"][bar0]).mean() >= 0.7]
         other = [c["corr"] for c in cands if c is not best and not any(c is s for s in same)]
-        return dict(d4=d4, l4=l4, valid=valid, art=art, v2=v2, bpA=bpA, blobs=blobs, Bc=Bc, best=best,
+        # barrel-core vs septum contrast of the chosen candidate at this depth (as contrast_after, before the final TPS)
+        cw = np.where(best["wl"] < SEPTA, best["wl"], 0)
+        con_fit = ps.sep_contrast(bpA, cw, v2 & ndimage.binary_dilation((cols > 0) | (cw > 0), iterations=5))
+        dbg(p, fit_contrast=con_fit)
+        return dict(d4=d4, contrast=con_fit, l4=l4, valid=valid, art=art, v2=v2, bpA=bpA, blobs=blobs, Bc=Bc, best=best,
                     n_agree=1 + len(same), n_cands=len(cands), margin=best["corr"] - max(other) if other else np.nan,
-                    search_top=[round(t[0], 3) for t in tops], cand_corr=[round(c["corr"], 3) for c in cands])
+                    search_top=[round(t[0], 3) for t in tops], cand_corr=[round(c["corr"], 3) for c in cands],
+                    search_all=brute_force.last_all)
 
     d_con, d_pat = max(con, key=con.get), max(pat, key=pat.get)
     fits = []
-    for d in sorted({d_con, d_pat}):
+    fit_offsets = sorted(set(FIT_OFFSETS) | {d_con, d_pat})  # the automatic contrast / pattern picks always included
+    for d in fit_offsets:
         try:
             fits.append(fit_at(d))
-        except RuntimeError as e:
+        except (RuntimeError, np.linalg.LinAlgError) as e:
             print(f"  h{hv}: {e}", flush=True)
+    dbg(fit_offsets=fit_offsets, img_ch=IMG_CH, lesion=int(LESION), near_um=NEAR_UM, margin_um=MARGIN_UM,
+        search_params=[MAX_T, STEP_T, MAX_R, STEP_R, min(SCALES), max(SCALES), TOPK, int(REFINE)])
     if not fits:
         raise RuntimeError("no L4 offset gave a fit")
-    W = max(fits, key=lambda w: (len(w["best"]["ia"]), w["best"]["corr"]))
+    if PICK == "contrast":  # depth whose fit separates barrels from septa best
+        W = max(fits, key=lambda w: (w["contrast"], len(w["best"]["ia"])))
+    else:  # default: most matched barrels
+        W = max(fits, key=lambda w: (len(w["best"]["ia"]), w["best"]["corr"]))
+    depth_fits = {str(w["d4"]): dict(n_matched=len(w["best"]["ia"]), contrast=round(w["contrast"], 3)) for w in fits}
     print(f"  h{hv} L4 offset candidates: contrast {d_con} um, pattern {d_pat} um -> using {W['d4']} um "
           f"(L4 bottom median {np.median(bot[foot]):.0f} um below the image pia)", flush=True)
     d_off, v2, art, bpA, blobs, Bc, best = (W[k] for k in ("d4", "v2", "art", "bpA", "blobs", "Bc", "best"))
@@ -362,12 +492,38 @@ def run_hemi(cfg, bid, hv, od):
     dist = ndimage.distance_transform_edt(~ndimage.binary_dilation(foot | placed, iterations=5))
     wt = np.where(dist >= ps.TAPER_PX, 0.0, 0.5 * (1 + np.cos(np.pi * np.minimum(dist, ps.TAPER_PX) / ps.TAPER_PX)))
     disp_far = ps.tps_fit(Bc[ib], Ac[ia], 1e6)(grid).T.reshape(2, U, V)  # ~affine outside the field
+    dbg(disp_tps=disp, disp_far=disp_far, wt=wt, placed=placed)
     disp = wt[None] * disp + (1 - wt[None]) * disp_far
+    # optional: segmentation-free refinement by barrel contrast (kept only when it beats the matched fit)
+    refined, c_matched, c_refined, ref_place = False, np.nan, np.nan, None
+    if CREFINE and seed is None:
+        def warp_cols(d):
+            a = ndimage.map_coordinates(alab, [gy + d[0], gx + d[1]], order=0, cval=0)
+            return np.where(a < SEPTA, a, 0)
+        cm = warp_cols(disp)
+        c_matched = ps.sep_contrast(bpA, cm, v2 & ndimage.binary_dilation(cm > 0, iterations=5))
+        Y, c_refined, ref_place = contrast_refine(alab, cols, Ac, bpA, v2, s_best, centre, W["search_all"], PIX,
+                                                  log=lambda t: print(t, flush=True))
+        if Y is not None and c_refined > c_matched + 0.02:
+            dr = ps.tps_fit(Y, Ac, s_best)(grid).T.reshape(2, U, V)
+            pl = ndimage.map_coordinates(foot.astype(np.uint8), [gy + dr[0], gx + dr[1]], order=0, cval=0) > 0
+            dist = ndimage.distance_transform_edt(~ndimage.binary_dilation(foot | pl, iterations=5))
+            wt = np.where(dist >= ps.TAPER_PX, 0.0,
+                          0.5 * (1 + np.cos(np.pi * np.minimum(dist, ps.TAPER_PX) / ps.TAPER_PX)))
+            dfar = ps.tps_fit(Y, Ac, 1e6)(grid).T.reshape(2, U, V)
+            disp = wt[None] * dr + (1 - wt[None]) * dfar
+            placed, refined = pl, True
+            dbg(refine_Y=Y)
+        print(f"  h{hv} contrast refinement: matched fit {c_matched:.3f}, refined {c_refined:.3f} -> "
+              f"{'refined fit kept' if refined else 'matched fit kept'}", flush=True)
     jac = ps.jacobian_2d(disp)
     alab_new = ndimage.map_coordinates(alab, [gy + disp[0], gx + disp[1]], order=0, cval=0)
     cols_new = np.where(alab_new < SEPTA, alab_new, 0)
     e_before = np.linalg.norm(Ac[ia] - Bc[ib], axis=1) * PIX
     e_loo = ps.loo(Ac[ia], Bc[ib], s_best) * PIX
+    dbg(chosen_offset=d_off, d_con=d_con, d_pat=d_pat, Ac=Ac, ksA=ksA, ia=ia, ib=ib, smooth_s=list(errs),
+        smooth_err=list(errs.values()), s_best=s_best, disp=disp, jac=jac, alab_new=alab_new, cols_new=cols_new,
+        e_before=e_before, e_loo=e_loo)
 
     # 3D: corrected flat coordinate -> template barrel column (convex hull); depth: pia -> pia, image L4 bottom ->
     # atlas L4 bottom, WM -> atlas WM
@@ -384,6 +540,11 @@ def run_hemi(cfg, bid, hv, od):
     lab[~incol] = 0
     out = np.zeros(P["atl"].shape, np.uint8)
     out[region] = lab
+    if DEBUG:
+        vols = {k: np.full(depth.shape, np.nan, np.float32) for k in ("adep", "bimg", "batl", "tb", "th")}
+        for k, v in zip(vols, (adep, b_img, b_atl, tb, th)):
+            vols[k][region] = v
+        dbg(v_out=out, **{f"v_{k}": v for k, v in vols.items()})
 
     # CCF: (corrected template coordinate, mapped atlas depth) -> inverse flatmap -> CCF voxel (10 um)
     inv, inv_have = TPL["inv"], TPL["inv_have"]
@@ -400,7 +561,7 @@ def run_hemi(cfg, bid, hv, od):
     ccf_vol = np.full(P["atl"].shape + (3,), np.nan, np.float32)
     ccf_vol[region] = ccf
     # check: labelled voxels -> CCF annotation at the mapped voxel (collapsed) == their label
-    ann = tifffile.memmap(cfg.annotation)
+    ann = open_volume(cfg.annotation)
     hit = ok & (lab > 0)
     cv = np.clip(np.rint(ccf[hit]).astype(int), 0, np.array(ann.shape) - 1)
     ccf_lab = collapse(np.asarray(ann[tuple(cv.T)]))
@@ -417,10 +578,24 @@ def run_hemi(cfg, bid, hv, od):
     # metrics: initial placement (identity: Perens SSp-bfd centroid on the CCF one) vs corrected
     fv = v2 & ndimage.binary_dilation((cols > 0) | (cols_new > 0), iterations=5)
     names_blob = {int(ib[n]) + 1: int(ksA[ia[n]]) for n in range(len(ia))}
+    # the same fit scored on every other channel's slab (same depths, same masked pixels)
+    ks = [d for d in OFFSETS_UM if abs(d - d_off) <= 25]
+    con_ch = {IMG_CH: ps.sep_contrast(bpA, cols_new, fv)}
+    for c, vol in sorted(P["ch_other"].items()):
+        sl2 = [flat.mean(G[good & (np.abs(rel - d) <= 30)], vol[good & (np.abs(rel - d) <= 30)]) for d in ks]
+        l4o, valid_o = np.mean([x[0] for x in sl2], 0), np.all([x[1] for x in sl2], 0)
+        v2o = valid_o & ~art
+        bpo = l4_bandpass(np.where(v2o, l4o, np.median(l4o[v2o])), valid_o, fieldd)
+        fvo = v2o & ndimage.binary_dilation((cols > 0) | (cols_new > 0), iterations=5)
+        con_ch[c] = ps.sep_contrast(bpo, cols_new, fvo)
+        if c == min(P["ch_other"]):
+            dbg(other_l4=l4o, other_bp=bpo)
     d_b, _, n_b = ps.overlap_metrics(cols, blobs, names_blob)
     d_a, _, n_a = ps.overlap_metrics(cols_new, blobs, names_blob)
     sc_ = best["search"]
     met = dict(brain=bid, hemisphere=hv, registration=os.path.basename(cfg.reg_dir(bid)), field_check=P["field_check"],
+               sharpen=SHARPEN, seeded=seed is not None, seed_barrels=None if seed is None else seed[4],
+               seed_residual_um=None if seed is None else float(np.mean(seed[5])),
                laplace_info=P["laplace_info"], u0=P["u0"], streamlines_not_converged=P["n_nonconv"],
                filled_frac=filled_frac, surface_bridged_frac=P["surface_bridged_frac"],
                l4_depth_um=float(np.median(bot[foot]) + d_off), atlas_l4_depth_um=atl_l4_depth,
@@ -433,13 +608,19 @@ def run_hemi(cfg, bid, hv, od):
                wm_registered_thickness_um=float(np.median(bw_thick[foot])),
                n_blobs=len(Bc), n_atlas=len(Ac), n_matched=len(ia), search_top=W["search_top"], cand_corr=W["cand_corr"],
                search_best=dict(corr=sc_[0], scale=sc_[1], rot_deg=sc_[2], shift_um=[sc_[3], sc_[4]]),
-               offset_candidates_um=sorted({d_con, d_pat}), n_candidates_agree=n_agree, margin_to_other_naming=margin,
+               offset_candidates_um=sorted({d_con, d_pat}), depth_fits=depth_fits, depth_pick=PICK, lesion_mask=LESION, near_um=NEAR_UM, margin_um=MARGIN_UM,
+               n_candidates_agree=n_agree, margin_to_other_naming=margin,
                tps_smoothing=s_best, affine_residual_um=best["affres"],
                depth_contrast={str(k): round(v, 3) for k, v in con.items()},
                depth_pattern={str(k): round(v, 3) for k, v in pat.items()},
                naming_ambiguous=bool(np.isfinite(margin) and margin < TIE_CORR),
                err_initial_um=float(np.median(e_before)), err_tps_loo_um=float(np.median(e_loo)),
                contrast_initial=ps.sep_contrast(bpA, cols, fv), contrast_after=ps.sep_contrast(bpA, cols_new, fv),
+               image_channel=IMG_CH, channels=sorted(con_ch),
+               **{f"contrast_after_ch{c}": v for c, v in sorted(con_ch.items())},
+               contrast_both=float(np.mean(list(con_ch.values()))),  # mean over every available channel
+               contrast_refine=CREFINE, refined=refined, contrast_matched_fit=c_matched,
+               contrast_refined_fit=c_refined, refine_placement=ref_place,
                dice_initial=d_b, dice_after=d_a, naming_initial=n_b, naming_after=n_a,
                jac_min=float(jac[foot | placed].min()),
                disp_median_um=float(np.median(np.hypot(*disp[:, cols > 0])) * PIX),
@@ -447,6 +628,7 @@ def run_hemi(cfg, bid, hv, od):
                seconds=round(time.time() - t0))
     json.dump(met, open(f"{od}/metrics.json", "w"), indent=1, default=float)
     flat_fit_figure(f"{bid}_h{hv}", od, bpA, v2, art, cols, cols_new, blobs, Ac, Bc, ia, ib, met)
+    dbg_save(od)
     print(f"{bid} h{hv}: {len(ia)}/{len(Ac)} matched | err {met['err_initial_um']:.0f} -> LOO "
           f"{met['err_tps_loo_um']:.0f} um | contrast {met['contrast_initial']:.2f} -> {met['contrast_after']:.2f} | "
           f"Dice {d_b:.2f} -> {d_a:.2f} | {n_agree}/{W['n_cands']} candidates agree, margin {margin:.3f} | "
@@ -456,7 +638,8 @@ def run_hemi(cfg, bid, hv, od):
 
 
 def run(cfg, bid, hemispheres=(1, 2)):
-    """Both hemispheres of one brain -> barrels_corrected_full.tif, ccf_field_{0,1,2}.tif, h<hv>/, coronal figure."""
+    """Hemispheres of one brain -> <brain_dir>/ (barrels_corrected_full.tif, ccf_field_{0,1,2}.tif, coronal figure,
+    h<hv>/ with metrics.json, flatcoords.npz and the flat-fit figure), the source repository's layout."""
     t0 = time.time()
     od = cfg.brain_dir(bid)
     os.makedirs(od, exist_ok=True)
@@ -466,7 +649,7 @@ def run(cfg, bid, hemispheres=(1, 2)):
             f.write("index,barrel\n" + "".join(f"{k + 1},{n}\n" for k, n in enumerate(BARREL_NAMES)))
     UP = int(cfg.voxel_um / PIX)
     reg = cfg.reg_dir(bid)
-    shape = tifffile.memmap(f"{reg}/registered_atlas.tiff").shape
+    shape = tifffile.memmap(f"{reg}/registered_atlas.tiff", mode="r").shape
     full = np.zeros(shape, np.uint8)
     ccf_full = np.full(shape + (3,), np.nan, np.float32)
     print(f"{bid}: {os.path.basename(reg)}", flush=True)
@@ -490,6 +673,6 @@ def run(cfg, bid, hemispheres=(1, 2)):
     tifffile.imwrite(f"{od}/barrels_corrected_full.tif", full, compression="zlib")
     for k in range(3):
         tifffile.imwrite(f"{od}/ccf_field_{k}.tif", ccf_full[..., k] / 100.0, compression="zlib")  # mm
-    coronal_figure(bid, tifffile.memmap(cfg.ds_file(reg, 0)), full, f"{od}/{bid}_coronal.png")
+    coronal_figure(bid, tifffile.memmap(cfg.ds_file(reg, 0), mode="r"), full, f"{od}/{bid}_coronal.png")
     print(f"{bid}: done, {len(mets)}/{len(hemispheres)} hemispheres ({time.time() - t0:.0f}s)", flush=True)
     return mets

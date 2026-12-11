@@ -1,0 +1,27 @@
+site_name: barrelreg
+site_description: Local barrel field registration for cleared light-sheet mouse brains
+repo_url: https://github.com/LanaSmith1313/wS1_barrel_registration
+edit_uri: edit/main/docs/
+docs_dir: docs
+exclude_docs: |
+  wiki/
+nav:
+  - Home: index.md
+  - Usage: usage.md
+  - How it works: how_it_works.md
+  - Verification and seeding: verification.md
+  - Metrics: metrics.md
+  - Outputs: outputs.md
+  - Troubleshooting: troubleshooting.md
+theme:
+  name: material
+  logo: figures/logo.svg
+  favicon: figures/logo.svg
+  features:
+    - navigation.sections
+    - content.code.copy
+markdown_extensions:
+  - tables
+  - admonition
+  - toc:
+      permalink: true

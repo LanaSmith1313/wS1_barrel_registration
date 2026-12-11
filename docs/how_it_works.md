@@ -81,6 +81,39 @@ the barrel field it blends into a near-affine fit.
 **9. Into CCF.** (Corrected flat position, mapped atlas depth) → inverse lookup → CCF voxel. The result is stored like
 brainreg's deformation fields (`ccf_field_{0,1,2}.tif`, mm), so points can be mapped exactly as brainreg maps them.
 
+## Profile default
+
+The steps above are the method of profile `aster`. Profile `default` runs the same steps with a few settings changed,
+fits several candidates per brain, and adds a check by eye with optional seeding.
+
+| | `aster` | `default` |
+|---|---|---|
+| Image channel | ch0 | every channel present, one candidate each |
+| Sharpening | no | each channel also fitted sharpened (`sharpen` amounts) |
+| Search (step 6) | scale 0.7–1.4, rotation ±20°, shift ±600 µm, 5 placements | scale 0.6–1.5, rotation ±30°, shift ±800 µm, 8 placements, each polished on a fine local grid |
+| Slab depth (step 4) | 2 offsets (contrast, pattern), most matched barrels wins | 11 offsets, −350 to +150 µm every 50 µm, highest barrel contrast wins |
+| After matching | — | contrast refinement |
+| Lesions | artefact cores masked | optional: whole lesions and their rims masked (`lesion_mask`) |
+| Hemispheres | both | `[1]` (left) unless `hemispheres` is set |
+| Fit chosen | the only fit | automatically by contrast over every channel, then checked by eye ([verification.md](verification.md)) |
+| Seeded fit | — | clicked barrel centres replace the search |
+| Time | ~9 min per hemisphere | ~1 hour per candidate and hemisphere; ~5 min per seeded candidate |
+
+**Sharpening.** `I' = max(0, I + a · (I − G_σ * I))` with σ = 60 µm (about a quarter barrel) and amount a (1 by
+default), on every image channel before the slab is taken. It boosts barrel-sized edges without changing the coarse
+intensity, which helps blurred brains.
+
+**Contrast refinement.** The search placements are ranked again by barrel contrast, and the atlas barrel landmarks are
+moved to maximise it. The refined fit is kept only when its contrast beats the matched fit by more than 0.02. It is
+skipped for seeded fits, where it could jump back to a wrong placement.
+
+**Scoring on every channel.** Each fit is scored on every channel's slab at the same depth and mask
+(`contrast_after_ch<c>`); their mean (`contrast_both`) makes fits on different channels comparable.
+
+**Seeded fit.** At least 3 barrel centres clicked on the flat L4 image replace the search (step 6): the least-squares
+similarity (scale, rotation, shift; Umeyama) from the atlas barrel centroids to the clicks gives the one starting
+placement. Matching, warp and slab choice then run unchanged.
+
 ## Surface damage
 
 The depth below the pia is the distance to the tissue edge in the image. Measured to the *nearest* edge, a notch, dent
@@ -94,7 +127,8 @@ above 0.1.
 
 ## References
 
-- Bolaños-Puchet S, et al. (2024). [ADD: full reference]. Barrel annotation and flatmap of the Allen CCF.
+- Bolaños-Puchet S, Teska A, Hernando JB, et al. (2024). Enhancement of brain atlases with laminar coordinate systems: Flatmaps and barrel column annotations. *Imaging Neuroscience* 2:1–23. doi:10.1162/imag_a_00209.
+- Umeyama S (1991). Least-squares estimation of transformation parameters between two point patterns. *IEEE TPAMI* 13:376–380.
 - Myronenko A, Song X (2010). Point set registration: Coherent Point Drift. *IEEE TPAMI* 32:2262–2275.
 - Kuhn HW (1955). The Hungarian method for the assignment problem. *Naval Research Logistics Quarterly* 2:83–97.
 - Bookstein FL (1989). Principal warps: thin-plate splines and the decomposition of deformations. *IEEE TPAMI*

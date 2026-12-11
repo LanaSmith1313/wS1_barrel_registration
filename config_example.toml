@@ -1,33 +1,68 @@
-# barrelreg settings. Copy to config.toml and fill in the paths.
-# Relative paths are relative to this file. {data_root} can be used in any entry below it.
+# barrelreg settings. Copy to config.toml and edit. Relative paths are relative to this file.
+# Only [paths] brainreg and work_dir are needed; everything else has a default. The settings used in the paper are in
+# examples/ (cell_distribution.toml: profile aster, brainreg to perens_lsfm_mouse_20um; neuropixels.toml: profile
+# default, brainreg to allen_mouse_bluebrain_barrels_10um).
 
 [paths]
-# BrainGlobe atlas folder of allen_mouse_bluebrain_barrels_10um (needs annotation.tiff)
-atlas_dir = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
-# annotation of the atlas your brainreg registration went to (.tiff or .npy, BrainGlobe orientation asr), here the
-# Perens light-sheet atlas (check the version number of the folder in ~/.brainglobe)
-registration_annotation = "~/.brainglobe/perens_lsfm_mouse_20um_v1.0/annotation.tiff"
-# root of your data
-data_root = "/path/to/data"
-# brain table: a "brain" column plus any column used in registration.dir_pattern
-registration_params = "brains.csv"
-# everything is written here: one folder per brain, summary
-work_dir = "/path/to/barrelreg_output"
-# optional: detected cells, one folder per brain holding downsampled.points (brainreg downsampled space)
-cells_dir = "{data_root}/cells"
-# optional: where `export --copy` copies the results (default: <work_dir>/export)
-# export_dir = "{data_root}/barrel_registration"
+# brainreg output folder of each brain; {brain} = the brain ID, * allowed (e.g. "/data/*/{brain}/registration").
+# Every matching folder with a brainreg.json is a brain.
+brainreg = "/data/brains/{brain}/registration"
+# where everything is written (one folder per brain, the verification page, the final table)
+work_dir = "/data/barrelreg"
+# only these brains (default: every brain found)
+# brains = ["AB164", "MH030"]
+
+# --- optional, with defaults ---
+# barrel atlas folder with annotation.tiff (default: allen_mouse_bluebrain_barrels_10um from brainglobe)
+# atlas_dir = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
+# annotation (.npy or .tiff, asr) of the atlas brainreg used (default: the atlas named in brainreg.json, from
+# brainglobe); set it for an atlas brainglobe does not have, with [registration] registration_atlas_um
+# registration_annotation = "/data/atlas/perens_lsfm_mouse_20um/annotation.npy"
+# Blue Brain flatmap of the CCF (10 um, gzip nrrd): only to rebuild the shipped template (convert-flatmap,
+# build-template; written to work_dir/template.npz, which is then used instead)
+# flatmap_nrrd = "/data/atlas/flatmap_float.nrrd"
+# detected cells (export step, profile aster): <cells_dir>/<ID>/downsampled.points
+# cells_dir = "/data/cells"
 
 [registration]
-# brainreg output folder of one brain; {data_root}, {brain} and the brain-table columns are filled in
-dir_pattern = "{data_root}/{brain}/brainreg_{atlas}"
-# the downsampled anatomy (autofluorescence) channel in that folder; {ch} is 0
-channel_glob = "downsampled_*ch{ch}*.tiff"
-# voxel size of the brainreg downsampled stacks (um): 20 or 10
-voxel_um = 20.0
-# voxel size of the atlas brainreg registered to (um): 20 for perens_lsfm_mouse_20um, 10 for
-# allen_mouse_bluebrain_barrels_10um
-registration_atlas_um = 20.0
-# optional: full-resolution anatomy stack, only needed for brains whose cells come as raw-space ch1.csv
-# instead of downsampled.points
-# raw_ch0_glob = "{data_root}/{brain}/ch0/*.tif"
+# downsampled channels in each brainreg folder ({ch} = 0, 1, ...). If nothing matches: downsampled.tiff (0), then
+# brainreg's additional channels in name order (1, 2, ...)
+# channel_glob = "downsampled_*ch_{ch}.tiff"
+# voxel size of the downsampled stacks and of the registration atlas (um, default: that atlas's resolution)
+# voxel_um = 20.0
+# registration_atlas_um = 20.0
+
+# Older layout, instead of [paths] brainreg: a brain table (column "brain" + any columns used in dir_pattern)
+# [paths] data_root = "/data/experiment"
+# [paths] registration_params = "brains.csv"
+# [registration] dir_pattern = "{data_root}/{brain}/registration/{brain}_be{bending_energy_weight}"
+
+[fit]
+# "default": the full pipeline (candidate fits, report, verification page, final export); "aster": the source repository's
+# single fit per brain with its original settings (no wide search, depth choice, sharpening, review)
+profile = "default"
+# hemispheres fitted (brainglobe value 1 = left, 2 = right); profile default fits one (default [1]), aster both
+# hemispheres = [1]
+# default profile: unsharp-mask amounts fitted (0 = not sharpened); each one is a candidate per image channel
+sharpen = [0, 1]
+# default profile: mask large lesions and their rims (off unless brains are damaged)
+lesion_mask = false
+# image channels fitted (default: every channel present)
+# channels = [0, 1]
+# fits run in parallel (15-30 GB RAM each) and OMP threads per fit
+jobs = 4
+threads = 4
+
+[tracks]
+# probe tracks (brainglobe segmentation, below each brainreg folder), shown in the report and on the verification page
+glob = "segmentation/sample_space/tracks/**/*.points"
+# optional probe table (mouse_name, probe_id, target_area); tracks with target_area == target get a paper figure
+# insertions = "probe_insertion_info.csv"
+target = "wS1"
+
+[export]
+# optional: copy each mouse's final fit into its session folders ({data_root} and {mouse} are filled in)
+# anatomy_glob = "/data/{mouse}/{mouse}_*/Anatomy"
+anatomy_subdir = "wS1_barrel_registration"
+# mouse id = first group of this regex on the brain id (AB164 -> AB164, MH030cmdii -> MH030)
+mouse_regex = "^([A-Za-z]+\\d+)"

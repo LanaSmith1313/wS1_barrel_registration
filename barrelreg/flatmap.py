@@ -9,6 +9,7 @@ from scipy.sparse.linalg import cg
 from scipy.spatial import ConvexHull, Delaunay
 
 from .atlas import BFD_IDS, ISO_IDS
+from .config import open_volume
 
 
 def flat_valid(F):
@@ -22,7 +23,7 @@ def convert_flatmap(nrrd, annotation, out_crop, out_lo, margin=120):
     buf = zlib.decompress(raw[hdr_end:], 15 + 32)
     fm = np.frombuffer(buf, "<f4").reshape(1140, 800, 1320, 2)  # [lr, dv, ap, c] (nrrd: first size fastest)
     fm = fm.transpose(2, 1, 0, 3)  # -> [ap, dv, lr, c] = brainglobe asr
-    ann = tifffile.imread(annotation)
+    ann = np.asarray(open_volume(annotation))
     assert ann.shape == fm.shape[:3], (ann.shape, fm.shape)
     ys = np.argwhere(np.isin(ann[::4, ::4, ::4], BFD_IDS)) * 4
     lo = np.maximum(ys.min(0) - margin, 0)

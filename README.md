@@ -1,163 +1,111 @@
-# barrelreg: barrel registration for cleared mouse brains
+<p align="center"><img src="docs/figures/logo.svg" width="120" alt="logo"></p>
 
-barrelreg registers the whisker barrel field of the mouse primary somatosensory cortex (wS1, SSp-bfd) in cleared,
-light-sheet-imaged brains. It finds the individual barrels in the brain's own autofluorescence and fits the barrel
-map of the Allen CCF barrel annotation (Bolaños-Puchet et al., 2024) onto them.
+# *barrelreg*: local barrel field registration
 
-It runs on the output of a whole-brain [brainreg](https://github.com/brainglobe/brainreg) registration. A
-whole-brain registration has no barrel information, so it can place the cortex well and still put the atlas barrels
-in the wrong place. barrelreg uses it only to locate the barrel field and the pial and white-matter surfaces, and
-names the barrels from the image.
+**Documentation: [lanasmith1313.github.io/wS1_barrel_registration](https://lanasmith1313.github.io/wS1_barrel_registration/)**
 
-For every brain you get:
+Refines the registration of the barrel field in cleared light-sheet mouse brains. It starts from a whole-brain
+registration to a reference atlas made with [brainglobe](https://brainglobe.info)
+([brainreg](https://github.com/brainglobe/brainreg)), then registers a local volume centred on the barrel field to
+the atlas barrel field annotations, using the barrels visible in the brain itself. The result is a barrel column
+identity and a corrected atlas position for every voxel of that volume. The barrel annotations come from the Blue
+Brain barrel atlas
+([Bolaños-Puchet, Teska et al., 2024](https://doi.org/10.1162/imag_a_00209)). Fits are checked by eye in a
+web page, and can be redone from a few barrel centres clicked by hand (seeded fit).
 
-- **Named barrel columns** (A1 … E8, α, β, γ, δ) for every voxel of the barrel field, from the pia to the white
-  matter, on the same voxel grid as the brainreg output.
-- **Allen CCF coordinates** for every voxel in and around the barrel field, stored like brainreg's deformation fields.
-  They come from the barrel matches, not from the whole-brain registration.
-- **Optionally, a table of detected cells** in the barrel field with their barrel, layer and CCF position.
+<p align="center"><img src="docs/figures/workflow_diagram.svg" width="330" alt="workflow"></p>
 
-## Installation
+<p align="center"><img src="docs/figures/example_AB164.png" width="760" alt="example"></p>
 
-barrelreg needs Python ≥ 3.11 and runs on Linux and macOS.
+Example brain: barrels of the whole-brain registration (dashed) and after refinement (solid), in a flattened view of
+the barrel field (white ellipses: barrels detected in the brain), and the refined barrel columns in a coronal section.
+
+**Requirements**: Python ≥ 3.11 on Linux or macOS, and a [brainreg](https://brainglobe.info/documentation/brainreg/index.html)
+output folder per brain (10 or 20 µm, any atlas with Allen region IDs); about 15–30 GB RAM and 1 hour per fit.
+
+## Install
 
 ```bash
 git clone https://github.com/LanaSmith1313/wS1_barrel_registration.git
 cd wS1_barrel_registration
-conda create -n barrelreg python=3.11 -y
-conda activate barrelreg
+conda create -n barrelreg python=3.11 -y && conda activate barrelreg
 pip install .
 ```
 
-This installs numpy, scipy, scikit-image, pandas, tifffile, matplotlib, pillow and h5py. If some of your cell
-detections are in raw image coordinates instead of brainreg's `downsampled.points`, also run
-`pip install ".[rawpoints]"` (adds brainglobe-space).
-
-### Barrel atlas (once)
-
-barrelreg needs the BrainGlobe atlas `allen_mouse_bluebrain_barrels_10um`:
-
-```bash
-pip install brainglobe-atlasapi
-brainglobe install -a allen_mouse_bluebrain_barrels_10um
-```
-
-It is saved in `~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/`. The barrel template ships with barrelreg
-(`barrelreg/data/template.npz`), so nothing else is needed. We built it once from this atlas and the Blue Brain
-flatmap of the CCF (`flatmap_float.nrrd`, 10 µm; Bolaños-Puchet et al., 2024) with `barrelreg/template.py`.
+For cell detections in raw image coordinates instead of brainreg's `downsampled.points`, use `pip install ".[rawpoints]"`.
 
 ## Input
 
-barrelreg reads, for each brain, the output folder of a brainreg registration to any atlas with Allen region IDs (for
-example the light-sheet atlas `perens_lsfm_mouse_20um` at 20 µm, or `allen_mouse_bluebrain_barrels_10um` at 10 µm):
+For each brain, the output folder of a brainreg registration, in brainreg's downsampled sample space (read, never
+changed):
 
 ```
 <brainreg output folder>/
-├── downsampled_<...>ch0<...>.tiff    the autofluorescence (anatomy) channel, in which the barrels are visible
+├── brainreg.json                     atlas and settings of the registration
+├── downsampled*.tiff                 image channels; the barrels are visible in the autofluorescence channel
 ├── registered_atlas.tiff             atlas annotation warped onto the brain
 ├── registered_hemispheres.tiff       hemisphere labels warped onto the brain
 └── deformation_field_{0,1,2}.tiff    brain voxel -> atlas position
 ```
 
-All four are in brainreg's downsampled sample space (orientation asr, at the atlas resolution). barrelreg reads them
-and does not change them.
+Optional: detected cells (`<cells_dir>/<brain>/downsampled.points`) for the cell table, and probe tracks traced with
+brainglobe-segmentation (`segmentation/sample_space/tracks/*.points`), shown in the reports and on the verification
+page.
 
-Optional: detected cells, as `<cells_dir>/<brain>/downsampled.points` (cellfinder / brainreg points in the same
-downsampled space). They are only used to make the cell table.
+## Configure
 
-## Configuration
-
-Copy the example settings and fill in the paths:
-
-```bash
-cp config_example.toml config.toml
-```
-
-| Entry | What it is |
-|---|---|
-| `atlas_dir` | the `allen_mouse_bluebrain_barrels_10um` folder |
-| `registration_annotation` | the annotation of the atlas brainreg registered to (`annotation.tiff` in its BrainGlobe folder) |
-| `registration_params` | a CSV with one row per brain (see below) |
-| `work_dir` | where all results are written |
-| `cells_dir` | optional: folder with one subfolder of detected cells per brain |
-| `dir_pattern` | path to one brain's brainreg folder; `{data_root}`, `{brain}` and any CSV column are filled in |
-| `channel_glob` | file name pattern of the downsampled anatomy channel; `{ch}` is 0 |
-| `voxel_um` | voxel size of the brainreg output (10 or 20 µm) |
-| `registration_atlas_um` | voxel size of the atlas brainreg registered to |
-
-The brain table needs a `brain` column. Any other column can be used in `dir_pattern`, so brains registered with
-different settings can be run together:
-
-```
-brain,atlas
-MS261,perens_lsfm_mouse_20um
-MS262,perens_lsfm_mouse_20um
-```
+A config file only needs where the brainreg outputs are and where to write results:
 
 ```toml
-dir_pattern = "{data_root}/{brain}/brainreg_{atlas}"
+# config.toml
+[paths]
+brainreg = "/data/brains/{brain}/registration"   # one brainreg output folder per brain; {brain} = brain ID
+work_dir = "/data/barrelreg"
 ```
 
-The settings used in the paper are in `examples/`.
+Every folder matching the pattern is a brain. The rest is read from the brainreg folders (atlas, voxel size,
+channels), the barrel atlas is downloaded with brainglobe on the first run, and the barrel template (the atlas barrel
+field flattened to 2D, built from the Blue Brain flatmap) comes with the package. Optional settings
+(brains to include, fit options, probe tracks, copying results elsewhere) are listed in `config_example.toml`; the
+settings used in the paper are in `examples/`.
 
-## Usage
-
-Run everything for some brains:
+## Run
 
 ```bash
-bash run_barrel_registration.sh config.toml MS261 MS262
+python -m barrelreg -c config.toml
 ```
 
-This registers both hemispheres of every brain, writes the summary table and figures, and maps the cells of the
-brains that have detections. The single steps are:
+This one command does everything and can be stopped and run again at any time; it continues where it stopped:
 
-```bash
-barrelreg -c config.toml run MS261 MS262    # register; no brain IDs = every brain in the table
-barrelreg -c config.toml run -j 8           # every brain, 8 at a time (logs in work_dir/logs/)
-barrelreg -c config.toml summarize          # summary.csv and contact_sheet.png
-barrelreg -c config.toml export             # overview figures; cells -> barrels and CCF
-barrelreg -c config.toml export --no-cells  # overview figures only
-```
+1. **Fit.** For each image channel, with and without sharpening, it finds the barrels in the brain, matches them to the
+   atlas barrels and warps the barrel field volume onto them: one candidate fit each.
+2. **Choose and report.** The best candidate is chosen automatically, and each brain gets a PDF report.
+3. **Verify.** The command serves a web page: open http://localhost:8000 in your browser. If barrelreg runs on a
+   remote machine, first run `ssh -N -L 8000:localhost:8000 user@remote-machine` on your own computer (the command
+   prints this line with the machine's name filled in). For each brain, accept a fit, keep the whole-brain
+   registration, or click a few barrel centres to request a seeded fit, which runs in the background
+   ([below](#user-verification-and-optional-seeding)).
+4. **Export.** When every brain is decided, click *Export final results* on the page.
 
-One hemisphere takes about 9 min (median of 42 hemispheres), so 15–20 min per brain. `run --hemisphere 1` refits a
-single hemisphere, but the brain's volumes are then rewritten with that hemisphere only.
+With `profile = "aster"` in `[fit]`, the original method runs instead: one fit per hemisphere, both hemispheres, about
+9 min each, no review; the command then writes `summary.csv`, a contact sheet, overview figures and the cell tables.
+Single steps (`fit`, `report`, `review`, `summarize`, `export`, ...): [docs/usage.md](docs/usage.md) or
+`python -m barrelreg -h`.
 
 ## Output
 
-Everything is written to `work_dir`:
+For each brain, in `<work_dir>/<brain>/`, on the grid of the brainreg downsampled image (sample space):
 
-```
-work_dir/
-├── barrel_index.csv                        barrel index -> name
-├── summary.csv, contact_sheet.png          one row / tile per hemisphere: fit quality
-├── all_mice_wS1_cells_ccf.csv              cells of all brains (export with cells)
-├── wS1_cell_counts.csv                     cell counts per brain
-└── <brain>/
-    ├── barrels_corrected_full.tif          barrel column of every voxel
-    ├── ccf_field_{0,1,2}.tif               CCF position of every voxel
-    ├── <brain>_wS1_cells_ccf.csv           cells in the barrel field
-    ├── <brain>_overview.png, <brain>_coronal.png
-    └── h1/, h2/                            per hemisphere (1 = left, 2 = right)
-        ├── metrics.json                    fit quality and parameters
-        ├── flatcoords.npz                  flat position of every voxel; L4 bottom and white-matter depth
-        ├── l4_bottom_patches.csv           L4/L5 boundary per 100 µm patch
-        └── <brain>_h<1|2>_flat_fit.png     flat L4 view: initial placement, matches, registered barrels
-```
+- `barrels_corrected_full.tif`: atlas barrel of each voxel (the atlas annotation brought into the sample)
+- `ccf_field_{0,1,2}.tif`: corrected Allen CCF coordinates of each voxel of the barrel field volume (sample to atlas,
+  same convention as brainreg's `deformation_field_{0,1,2}.tiff`)
+- `h1/metrics.json`: fit quality
+- `report/<brain>_report.pdf`: report
 
-**`barrels_corrected_full.tif`** (uint8) is on the same voxel grid as brainreg's `registered_atlas.tiff`. Values 1–33
-are the barrels in the order of `barrel_index.csv` (1–29 = A1 … E8, 30–33 = Alpha, Beta, Delta, Gamma); 0 is outside
-the barrel columns (septa and the rest of the brain). A barrel column runs through all layers, so every layer of a
-barrel carries the barrel's index.
+`<work_dir>/final/final_registration_table.csv` lists the decision for every brain. File formats, the report, the
+final export and how to use the results: [docs/outputs.md](docs/outputs.md).
 
-**`ccf_field_{0,1,2}.tif`** (float32) give the CCF position of every voxel in mm, in brainreg's convention for the
-10 µm Allen atlas (CCF voxel = value × 100). They are NaN outside the barrel field. They can replace brainreg's
-`deformation_field_*.tiff` inside the barrel field.
-
-**`<brain>_wS1_cells_ccf.csv`** has one row per detected cell in SSp-bfd: hemisphere, downsampled position, CCF voxel
-and µm, CCF structure, `barrel` and `layer` (from the CCF position), `sample_space_barrel` (the cell's voxel in
-`barrels_corrected_full.tif`), and `fit_ok`.
-
-## Assigning probe tracks and other points to barrels
+<details><summary>Assigning probe tracks and other points to barrels</summary>
 
 Anything with a position in brainreg's downsampled space can be assigned to a barrel by looking up its voxel in
 `barrels_corrected_full.tif`. This is how we assigned Neuropixels probe tracks:
@@ -191,10 +139,12 @@ names = [BARREL_NAMES[k - 1] if k else "-" for k in index]   # "-" = septum or o
 ```
 
 Recording sites are assigned by their distance along the track (from the probe tip or the brain surface).
+</details>
 
-## Quality control
+<details><summary>Quality control</summary>
 
-Look at every hemisphere in `summary.csv` and `contact_sheet.png`:
+The report and the verification page show these metrics for every fit; with profile aster, look at every hemisphere
+in `summary.csv` and `contact_sheet.png`. All metrics: [docs/metrics.md](docs/metrics.md).
 
 | Column | Meaning |
 |---|---|
@@ -207,26 +157,80 @@ Look at every hemisphere in `summary.csv` and `contact_sheet.png`:
 | `l4_bottom_found_frac` | fraction of the barrel field where the L4/L5 boundary was found in the image; the rest is filled from neighbours |
 | `surface_bridged_frac` | surface damage: fraction of the L4 band moved > 30 µm by bridging notches and tears. Intact: 0.02–0.06; > 0.1: look at the coronal figure |
 | `field_check` | should be 1.000: the brainreg deformation fields and registered atlas agree |
+</details>
 
 ## How it works
 
-Per hemisphere:
+Per hemisphere, the cortex is flattened along its own columns into a flat view of L4, the barrels are found in the
+autofluorescence just above the L4/L5 boundary, the atlas barrel map is matched to them and warped onto the brain, and
+every voxel takes the barrel column it lies in and a corrected CCF position. Profile `default` fits several candidates
+per brain (image channels, sharpening, wider search, slab depth by barrel contrast) for you to choose from; profile
+`aster` is the original single fit. Details and the differences between the two:
+[docs/how_it_works.md](docs/how_it_works.md).
 
-1. The cortex between the registered pia and white matter is flattened along its own streamlines into a flat view of
-   L4.
-2. The L4/L5 boundary is found in the autofluorescence, and a slab just above it is taken as the image of the barrels.
-3. The barrels in that image are segmented, and the atlas barrel map is matched to them (exhaustive search, then
-   coherent point drift and one-to-one matching).
-4. A thin-plate spline through the matched barrels warps the atlas map onto the brain.
-5. Every voxel takes the barrel column it lies in, and its depth is mapped onto the atlas column at three anchors (pia,
-   L4/L5 boundary, white matter), which gives its CCF position.
+## User verification and optional seeding
 
-The details are in [docs/how_it_works.md](docs/how_it_works.md).
+The page lists the brains on the left (with filters: to decide, brains with a probe in wS1, seeding, all) and has two
+views per brain. A banner flags brains where the fits disagree on a probe's barrel or with the whole-brain
+registration.
+
+![compare](docs/figures/review_compare.png)
+
+**Compare fits.** The flat view of L4 shows the barrel outlines of two fits at once: fit A in cyan, fit B dashed
+orange, and optionally the whole-brain (brainreg) registration in white; probe tracks are drawn as rings where they
+cross L4. The table lists every candidate with its quality measures (matched barrels, barrel contrast, leave-one-out
+error, distance to your seeds) and the barrel each probe lands in, best values in green. Pick A and B from the table
+(keys `1`–`9`, `shift`+number), flicker between them with `f`, change the background image, and zoom or pan. Then
+decide: use a fit, keep the whole-brain registration, or redo the brain; a note can be saved with the decision.
+
+![seed](docs/figures/review_seed.png)
+
+**Seed.** If no fit is right, click the centres of a few barrels you can identify; the page asks for them in turn,
+and any barrel can be chosen instead. After three clicks, a preview of the atlas map placed through your seeds is
+drawn in green, and each seed shows how far the atlas barrel lands from your click. Several image versions, channels,
+slab depths and sharpening help find the barrels. *Save and request fit* queues a seeded fit, which runs in the
+background (about 5 min) and then appears as new candidates in *Compare fits*.
+
+When every brain is decided, *Export final results* writes `<work_dir>/final/`. All controls, keys and how to judge
+a fit: [docs/verification.md](docs/verification.md).
+
+## Documentation
+
+The full documentation is online at [lanasmith1313.github.io/wS1_barrel_registration](https://lanasmith1313.github.io/wS1_barrel_registration/); the same pages are in
+`docs/`:
+
+| | |
+|---|---|
+| [docs/usage.md](docs/usage.md) | terms, settings, what a run does, single steps |
+| [docs/how_it_works.md](docs/how_it_works.md) | the method, and how profile `default` differs from `aster` |
+| [docs/verification.md](docs/verification.md) | the verification page and seeded fits |
+| [docs/metrics.md](docs/metrics.md) | every quality number and its thresholds |
+| [docs/outputs.md](docs/outputs.md) | output files, report, final export, using the results |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | known problems and what to try |
+| [`config_example.toml`](config_example.toml) | every setting, with comments |
+
+## Issues and contributions
+
+Report problems or questions in the [issue tracker](https://github.com/LanaSmith1313/wS1_barrel_registration/issues). Pull
+requests are welcome.
 
 ## Citation
 
-If you use barrelreg, please cite: [ADD: paper reference].
+If you use *barrelreg*, please cite [ADD: paper reference], and the atlas and tools it builds on:
 
-The barrel annotation and the flatmap from which the shipped template is built are from: Bolaños-Puchet S, et al.
-(2024). [ADD: full reference]. The template is derived from the Allen Mouse Brain Common Coordinate Framework
-(Wang Q, et al. (2020). *Cell* 181:936–953).
+> Bolaños-Puchet S., Teska A., Hernando J. B., et al. (2024). Enhancement of brain atlases with laminar coordinate
+> systems: Flatmaps and barrel column annotations. *Imaging Neuroscience* 2. https://doi.org/10.1162/imag_a_00209
+
+> Claudi F., Petrucco L., Tyson A. L., Branco T., Margrie T. W., Portugues R. (2020). BrainGlobe Atlas API: a common
+> interface for neuroanatomical atlases. *Journal of Open Source Software* 5(54), 2668.
+> https://doi.org/10.21105/joss.02668
+
+> Tyson A. L., Vélez-Fort M., Rousseau C. V., et al. (2022). Accurate determination of marker location within
+> whole-brain microscopy images. *Scientific Reports* 12, 867. https://doi.org/10.1038/s41598-021-04676-9
+
+> Wang Q., Ding S.-L., Li Y., et al. (2020). The Allen Mouse Brain Common Coordinate Framework: a 3D reference atlas.
+> *Cell* 181(4), 936–953. https://doi.org/10.1016/j.cell.2020.04.007
+
+## License
+
+MIT, see [LICENSE](LICENSE).
