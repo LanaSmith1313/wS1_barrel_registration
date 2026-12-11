@@ -6,8 +6,8 @@
 <work_dir>/
   summary.csv, contact_sheet.png        every brain's chosen fit, one row per hemisphere
   <brain>/                              the chosen fit
-    barrels_corrected_full.tif, ccf_field_{0,1,2}.tif, <brain>_overview.png
-    h1/metrics.json, flatcoords.npz, l4_bottom_patches.csv, flat view of the fit
+    barrels_corrected_full.tif, ccf_field_{0,1,2}.tif, <brain>_coronal.png
+    h1/metrics.json, flatcoords.npz, l4_bottom_patches.csv, <brain>_h1_flat_fit.png
     chosen.json                         which candidate, chosen on the page or automatically
     seeds.json                          the clicked seeds of a seeded brain
     registration_info.json              after the final export
@@ -18,7 +18,8 @@
 ```
 
 With profile `aster` there are no candidates, report, page or final folder: the fit is written directly to
-`<work_dir>/<brain>/`, plus `summary.csv`, `contact_sheet.png` and the cell tables.
+`<work_dir>/<brain>/`, plus `summary.csv`, `contact_sheet.png`, an overview figure per brain
+(`<brain>_overview.png`) and the cell tables.
 
 ## Files of one fit
 
@@ -67,7 +68,8 @@ decided brains.
  "brain": "AB077", "mouse_id": "AB077", "hemisphere": 1, "decision": "use_local", "candidate": "ch1",
  "note": "", "decided_at": "2026-11-20T11:37:15.498Z", "exported": "2026-11-20",
  "contrast_after": 0.83, "contrast_both": 0.83, "n_matched": 24, "err_tps_loo_um": 45.5, "err_initial_um": 105.7,
- "l4_offset_um": -100, "naming_ambiguous": false, "ccf_label_agreement": 0.90, "image_channel": 1
+ "l4_offset_um": -100, "naming_ambiguous": false, "ccf_label_agreement": 0.90, "image_channel": 1,
+ "sharpen": null, "seeded": false, "lesion_mask": false
 }
 ```
 

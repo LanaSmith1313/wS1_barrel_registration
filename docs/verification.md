@@ -132,4 +132,6 @@ brain decided.
 | `f`, hold `space` | flicker A/B, show B |
 | `p`, `g`, `r` | use A, global is better, redo |
 | `c`, `[` `]`, `h` | channel, slab, sharpen (Seed) |
-| `s`, `u` | skip, undo (Seed) |
+| `s`, `u` (or Ctrl+Z) | skip, undo (Seed) |
+| `t` | switch between Compare fits and Seed |
+| `j` / `k` (or ↓ / ↑) | next / previous brain in the list |

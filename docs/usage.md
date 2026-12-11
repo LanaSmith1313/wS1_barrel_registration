@@ -32,7 +32,7 @@ The command can be stopped and run again at any time; it does only what is missi
 **Profile `default`**, per brain:
 
 1. **Fit** the missing candidates: one per image channel × `sharpen` amount (`ch0`, `ch0_sharp1`, `ch1`,
-   `ch1_sharp1`), each about 1 hour on one core per hemisphere; `jobs` run in parallel (15–30 GB RAM each).
+   `ch1_sharp1`), each about 1 hour per hemisphere; `jobs` run in parallel (15–30 GB RAM each).
 2. **Choose** a fit automatically: the passing candidate (contrast ≥ 0.30 on every hemisphere) with the highest
    contrast averaged over the channels. A decision made on the page overrides it. `chosen.json` says which and why.
 3. **Report** (PDF per brain, [outputs.md](outputs.md#report)) and `summary.csv`.
