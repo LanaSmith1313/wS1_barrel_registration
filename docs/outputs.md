@@ -89,17 +89,44 @@ One brain per **mouse** (mouse id from `mouse_regex` on the brain name) is copie
 
 ## Using the results
 
-**Points in sample space** (probe tracks, cells): look up their voxel in `barrels_corrected_full.tif` for the barrel,
-and in `ccf_field_{0,1,2}.tif` for the corrected CCF position; the layer is the atlas structure at that CCF voxel. The
-README has an example for probe tracks.
+**Points in sample space** (probe tracks, recording sites, cells): look up their voxel in `barrels_corrected_full.tif`
+for the barrel, and in `ccf_field_{0,1,2}.tif` for the corrected CCF position; the layer is the atlas structure at
+that CCF voxel. The
+[README](https://github.com/LanaSmith1313/wS1_barrel_registration#assigning-probe-tracks-and-neuropixels-channels-to-barrels)
+has the code for a traced probe track and its Neuropixels channels.
 
-**Units with a whole-brain CCF position** (e.g. from an ephys pipeline, µm on the 10 µm grid):
+**Points in atlas space** (channels or units with a whole-brain CCF position, e.g. from an ephys alignment): the
+correction is stored on the sample grid, so each point is first taken back to its sample voxel: the barrel-field voxel
+whose whole-brain CCF position (brainreg's `deformation_field_{0,1,2}`) is nearest. There read the barrel and the
+corrected position as above. This needs brainreg to have registered to the Allen CCF (e.g.
+`allen_mouse_bluebrain_barrels_10um`); with another atlas the deformation fields are in that atlas's space.
 
-1. Read the session's `registration_info.json`. `use_global`: keep the whole-brain labels.
-2. `use_local`: every sample voxel near the barrel field has a whole-brain CCF position (brainreg
-   `deformation_field_{0,1,2}` × 100) and a corrected one (`ccf_field_{0,1,2}` × 100). A k-d tree on the whole-brain
-   positions finds the unit's sample voxel; read the corrected position, barrel and layer there. Outside the barrel
-   columns `ccf_field` is NaN: keep the whole-brain position.
+```python
+import numpy as np
+import tifffile
+from scipy.spatial import cKDTree
+from barrelreg.atlas import BARREL_NAMES
+
+work, reg = "work_dir/AB164", "brainreg/AB164"   # barrelreg output, brainreg folder
+units_ccf_um = np.array([[7480.0, 1990.0, 8830.0]])  # (n x 3) CCF position in um, axes (ap, dv, ml) as brainreg
+
+barrels = tifffile.imread(f"{work}/barrels_corrected_full.tif")       # uint8, the size of one downsampled channel
+field = barrels > 0
+box = tuple(slice(a.min(), a.max() + 1) for a in np.nonzero(field))   # bounding box of the barrel columns
+vox = np.argwhere(field[box]) + [s.start for s in box]
+whole_brain_um = np.stack([np.asarray(tifffile.memmap(f"{reg}/deformation_field_{i}.tiff", mode="r")[box])[field[box]]
+                           for i in range(3)], 1) * 1000
+
+dist, k = cKDTree(whole_brain_um).query(units_ccf_um)
+v = vox[k]
+inside = dist < 10                                # within one voxel of a barrel-column voxel
+barrel = np.where(inside, barrels[tuple(v.T)], 0)
+names = [BARREL_NAMES[b - 1] if b else "-" for b in barrel]           # "-" = septum or outside the barrel field
+# corrected CCF position: read ccf_field_{0,1,2}.tif at the voxels v (README: read_at)
+```
+
+Units outside the barrel columns keep their whole-brain position. On a test brain (AB164, imec2), this lookup from
+atlas space gives the same barrel as the sample-space route for all 384 channels.
 
 **Detected cells** (profile `aster`, `[paths] cells_dir`): `export` writes `<brain>_wS1_cells_ccf.csv` per brain (one
 row per cell in SSp-bfd: hemisphere, downsampled position, CCF voxel and µm, CCF structure, `barrel` and `layer` from

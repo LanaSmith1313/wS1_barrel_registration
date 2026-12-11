@@ -105,7 +105,13 @@ For each brain, in `<work_dir>/<brain>/`, on the grid of the brainreg downsample
 `<work_dir>/final/final_registration_table.csv` lists the decision for every brain. File formats, the report, the
 final export and how to use the results: [docs/outputs.md](docs/outputs.md).
 
-<details><summary>Assigning probe tracks and other points to barrels</summary>
+### Assigning probe tracks and Neuropixels channels to barrels
+
+![track](docs/figures/example_track_AB164.png)
+
+Example track (AB164, imec2): flat L4 with the barrels of the whole-brain registration (a) and after refinement (b),
+the track in a coronal section (c), and the barrel along the probe (d). The report draws this figure for every probe
+track in the barrel field.
 
 Anything with a position in brainreg's downsampled space can be assigned to a barrel by looking up its voxel in
 `barrels_corrected_full.tif`. This is how we assigned Neuropixels probe tracks:
@@ -113,9 +119,9 @@ Anything with a position in brainreg's downsampled space can be assigned to a ba
 1. Trace the probe track (DiI) in sample space with
    [brainglobe-segmentation](https://github.com/brainglobe/brainglobe-segmentation). The traced points are saved in
    `<brainreg folder>/segmentation/sample_space/tracks/<track>.points`, as voxels of the downsampled grid.
-2. Fit a straight line through the points and sample it at regular steps from the brain surface down.
-3. Read the barrel of each sample from `barrels_corrected_full.tif` (nearest voxel). For layers or CCF coordinates,
-   read `ccf_field_{0,1,2}.tif` at the same voxel and look the CCF voxel up in the atlas annotation.
+2. Fit a straight line through the points; its deepest end is taken as the probe tip.
+3. Place each recording site on the line by its distance from the tip (the probe's channel map), and read its barrel
+   from `barrels_corrected_full.tif` and its corrected CCF position from `ccf_field_{0,1,2}.tif` at that voxel.
 
 ```python
 import h5py
@@ -123,23 +129,41 @@ import numpy as np
 import tifffile
 from barrelreg.atlas import BARREL_NAMES
 
-barrels = tifffile.imread("work_dir/AB164/barrels_corrected_full.tif")
-pts = h5py.File("brainreg/AB164/segmentation/sample_space/tracks/imec2.points", "r")["df/block0_values"][()]
+work, reg = "work_dir/AB164", "brainreg/AB164"   # barrelreg output, brainreg folder
+voxel_um = 10.0                                  # voxel size of the brainreg downsampled grid
 
-# straight line through the traced points, surface first, one sample per voxel
+
+def read_at(path, vox):
+    """Values of a 3D tiff at integer voxels (n x 3), reading only the slices needed."""
+    with tifffile.TiffFile(path) as tf:
+        out = np.empty(len(vox), tf.pages[0].dtype)
+        for z in np.unique(vox[:, 0]):
+            m = vox[:, 0] == z
+            out[m] = tf.pages[int(z)].asarray()[vox[m, 1], vox[m, 2]]
+    return out
+
+
+pts = h5py.File(f"{reg}/segmentation/sample_space/tracks/imec2.points", "r")["df/block0_values"][()]
+
+# straight line through the traced points, pointing down (axis 1 of the asr grid); the deepest end is the tip
 centre = pts.mean(0)
 direction = np.linalg.svd(pts - centre)[2][0]
-direction = direction if direction[1] > 0 else -direction   # axis 1 points down (asr)
-t = (pts - centre) @ direction
-line = centre + np.arange(t.min(), t.max())[:, None] * direction
+direction = direction if direction[1] > 0 else -direction
+tip = centre + ((pts - centre) @ direction).max() * direction
 
-voxels = np.rint(line).astype(int)
-index = barrels[tuple(voxels.T)]
-names = [BARREL_NAMES[k - 1] if k else "-" for k in index]   # "-" = septum or outside the barrel field
+# recording sites by distance from the tip (here Neuropixels 1.0: 384 sites, 2 per row, 20 um apart)
+tip_um = 0.0                                     # tip to the deepest site, if the trace ends at the tip
+site_um = tip_um + 20.0 * (np.arange(384) // 2)
+shape = tifffile.TiffFile(f"{work}/barrels_corrected_full.tif").series[0].shape
+vox = np.clip(np.rint(tip - (site_um / voxel_um)[:, None] * direction).astype(int), 0, np.array(shape) - 1)
+
+barrel = read_at(f"{work}/barrels_corrected_full.tif", vox)
+names = [BARREL_NAMES[k - 1] if k else "-" for k in barrel]   # "-" = septum or outside the barrel field
+ccf_um = np.stack([read_at(f"{work}/ccf_field_{i}.tif", vox) for i in range(3)], 1) * 1000  # NaN outside the field
 ```
 
-Recording sites are assigned by their distance along the track (from the probe tip or the brain surface).
-</details>
+For channels that already have a whole-brain CCF position (from an ephys alignment), the same lookup works from atlas
+space: [docs/outputs.md](docs/outputs.md#using-the-results).
 
 <details><summary>Quality control</summary>
 
