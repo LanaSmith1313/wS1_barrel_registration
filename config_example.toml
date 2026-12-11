@@ -7,7 +7,7 @@
 # brainreg output folder of each brain; {brain} = the brain ID, * allowed (e.g. "/data/*/{brain}/registration").
 # Every matching folder with a brainreg.json is a brain.
 brainreg = "/data/brains/{brain}/registration"
-# where everything is written (one folder per brain, the review page, the final table)
+# where everything is written (one folder per brain, the verification page, the final table)
 work_dir = "/data/barrelreg"
 # only these brains (default: every brain found)
 # brains = ["AB164", "MH030"]
@@ -38,7 +38,7 @@ work_dir = "/data/barrelreg"
 # [registration] dir_pattern = "{data_root}/{brain}/registration/{brain}_be{bending_energy_weight}"
 
 [fit]
-# "default": the full pipeline (candidate fits, report, review page, final export); "aster": the source repository's
+# "default": the full pipeline (candidate fits, report, verification page, final export); "aster": the source repository's
 # single fit per brain with its original settings (no wide search, depth choice, sharpening, review)
 profile = "default"
 # hemispheres fitted (brainglobe value 1 = left, 2 = right); profile default fits one (default [1]), aster both
@@ -54,7 +54,7 @@ jobs = 4
 threads = 4
 
 [tracks]
-# probe tracks (brainglobe segmentation, below each brainreg folder), shown in the report and on the review page
+# probe tracks (brainglobe segmentation, below each brainreg folder), shown in the report and on the verification page
 glob = "segmentation/sample_space/tracks/**/*.points"
 # optional probe table (mouse_name, probe_id, target_area); tracks with target_area == target get a paper figure
 # insertions = "probe_insertion_info.csv"

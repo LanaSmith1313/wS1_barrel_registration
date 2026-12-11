@@ -9,7 +9,7 @@ the atlas barrel field annotations, using the barrels visible in the brain itsel
 identity and a corrected atlas position for every voxel of that volume. The barrel annotations come from the Blue
 Brain barrel atlas
 ([Bolaños-Puchet, Teska et al., 2024](https://doi.org/10.1162/imag_a_00209)). Fits are checked by eye in a
-review page, and can be redone from a few barrel centres clicked by hand (seeded fit).
+web page, and can be redone from a few barrel centres clicked by hand (seeded fit).
 
 <p align="center"><img src="docs/figures/workflow_diagram.svg" width="330" alt="workflow"></p>
 
@@ -47,7 +47,8 @@ changed):
 ```
 
 Optional: detected cells (`<cells_dir>/<brain>/downsampled.points`) for the cell table, and probe tracks traced with
-brainglobe-segmentation (`segmentation/sample_space/tracks/*.points`), shown in the reports and on the review page.
+brainglobe-segmentation (`segmentation/sample_space/tracks/*.points`), shown in the reports and on the verification
+page.
 
 ## Configure
 
@@ -77,17 +78,17 @@ This one command does everything and can be stopped and run again at any time; i
 1. **Fit.** For each image channel, with and without sharpening, it finds the barrels in the brain, matches them to the
    atlas barrels and warps the barrel field volume onto them: one candidate fit each.
 2. **Choose and report.** The best candidate is chosen automatically, and each brain gets a PDF report.
-3. **Verify.** The command starts a small web server and prints its address; open http://localhost:8000 in your
-   browser. If barrelreg runs on a remote machine, first forward the port from your own computer with
-   `ssh -N -L 8000:localhost:8000 user@remote-machine` (the command prints this line with the machine's name filled
-   in), then open the same address. For each brain, accept a fit, keep the whole-brain registration, or click a few
-   barrel centres to request a seeded fit (see [below](#user-verification-and-optional-seeding)). Seeded fits run in
-   the background and appear on the page when ready.
+3. **Verify.** The command serves a web page: open http://localhost:8000 in your browser. If barrelreg runs on a
+   remote machine, first run `ssh -N -L 8000:localhost:8000 user@remote-machine` on your own computer (the command
+   prints this line with the machine's name filled in). For each brain, accept a fit, keep the whole-brain
+   registration, or click a few barrel centres to request a seeded fit, which runs in the background
+   ([below](#user-verification-and-optional-seeding)).
 4. **Export.** When every brain is decided, click *Export final results* on the page.
 
 With `profile = "aster"` in `[fit]`, the original method runs instead: one fit per hemisphere, both hemispheres, about
 9 min each, no review; the command then writes `summary.csv`, a contact sheet, overview figures and the cell tables.
-Single steps (`fit`, `report`, `review`, `summarize`, `export`, ...) are listed by `python -m barrelreg -h`.
+Single steps (`fit`, `report`, `review`, `summarize`, `export`, ...): [docs/usage.md](docs/usage.md) or
+`python -m barrelreg -h`.
 
 ## Output
 
@@ -99,26 +100,8 @@ For each brain, in `<work_dir>/<brain>/`, on the grid of the brainreg downsample
 - `h1/metrics.json`: fit quality
 - `report/<brain>_report.pdf`: report
 
-`<work_dir>/final/final_registration_table.csv` lists the decision for every brain.
-
-<details><summary>File formats</summary>
-
-**`barrels_corrected_full.tif`** (uint8) is on the same voxel grid as brainreg's `registered_atlas.tiff`. Values 1–33
-are the barrels in the order of `barrel_index.csv` (1–29 = A1 … E8, 30–33 = Alpha, Beta, Delta, Gamma); 0 is outside
-the barrel columns (septa and the rest of the brain). A barrel column runs through all layers, so every layer of a
-barrel carries the barrel's index.
-
-**`ccf_field_{0,1,2}.tif`** (float32) give the CCF position of every voxel in mm, in brainreg's convention for the
-10 µm Allen atlas (CCF voxel = value × 100). They are NaN outside the barrel field and can replace brainreg's
-`deformation_field_*.tiff` there.
-
-**`<brain>_wS1_cells_ccf.csv`** (with detected cells) has one row per cell in SSp-bfd: hemisphere, downsampled
-position, CCF voxel and µm, CCF structure, `barrel` and `layer` (from the CCF position), `sample_space_barrel` (the
-cell's voxel in `barrels_corrected_full.tif`), and `fit_ok`.
-
-**`h1/`, `h2/`** (per hemisphere, 1 = left, 2 = right): `metrics.json`, `flatcoords.npz` (flat position of every voxel,
-L4 bottom and white-matter depth), `l4_bottom_patches.csv` and a flat view of the fit.
-</details>
+`<work_dir>/final/final_registration_table.csv` lists the decision for every brain. File formats, the report, the
+final export and how to use the results: [docs/outputs.md](docs/outputs.md).
 
 <details><summary>Assigning probe tracks and other points to barrels</summary>
 
@@ -158,10 +141,8 @@ Recording sites are assigned by their distance along the track (from the probe t
 
 <details><summary>Quality control</summary>
 
-The report and the review page show these metrics for every fit; with profile aster, check them in `summary.csv` and
-`contact_sheet.png`.
-
-Look at every hemisphere in `summary.csv` and `contact_sheet.png`:
+The report and the verification page show these metrics for every fit; with profile aster, look at every hemisphere
+in `summary.csv` and `contact_sheet.png`. All metrics: [docs/metrics.md](docs/metrics.md).
 
 | Column | Meaning |
 |---|---|
@@ -178,21 +159,12 @@ Look at every hemisphere in `summary.csv` and `contact_sheet.png`:
 
 ## How it works
 
-Per hemisphere:
-
-1. The cortex between the registered pia and white matter is flattened along its own streamlines into a flat view of
-   L4.
-2. The L4/L5 boundary is found in the autofluorescence, and a slab just above it is taken as the image of the barrels.
-3. The barrels in that image are segmented, and the atlas barrel map is matched to them (exhaustive search, then
-   coherent point drift and one-to-one matching).
-4. A thin-plate spline through the matched barrels warps the atlas map onto the brain.
-5. Every voxel takes the barrel column it lies in, and its depth is mapped onto the atlas column at three anchors (pia,
-   L4/L5 boundary, white matter), which gives its CCF position.
-
-The details are in [docs/how_it_works.md](docs/how_it_works.md).
-
-The default profile fits several candidates per brain (each image channel, with and without sharpening, L4 slab
-depth chosen by barrel contrast) and lets you choose between them on the review page.
+Per hemisphere, the cortex is flattened along its own columns into a flat view of L4, the barrels are found in the
+autofluorescence just above the L4/L5 boundary, the atlas barrel map is matched to them and warped onto the brain, and
+every voxel takes the barrel column it lies in and a corrected CCF position. Profile `default` fits several candidates
+per brain (image channels, sharpening, wider search, slab depth by barrel contrast) for you to choose from; profile
+`aster` is the original single fit. Details and the differences between the two:
+[docs/how_it_works.md](docs/how_it_works.md).
 
 ## User verification and optional seeding
 
@@ -217,12 +189,20 @@ drawn in green, and each seed shows how far the atlas barrel lands from your cli
 slab depths and sharpening help find the barrels. *Save and request fit* queues a seeded fit, which runs in the
 background (about 5 min) and then appears as new candidates in *Compare fits*.
 
-When every brain is decided, *Export final results* writes `<work_dir>/final/`.
+When every brain is decided, *Export final results* writes `<work_dir>/final/`. All controls, keys and how to judge
+a fit: [docs/verification.md](docs/verification.md).
 
 ## Documentation
 
-Methods, quality metrics, outputs, the verification page and troubleshooting are described in the
-[wiki](https://github.com/LanaSmith1313/wS1_barrel_registration/wiki).
+| | |
+|---|---|
+| [docs/usage.md](docs/usage.md) | terms, settings, what a run does, single steps |
+| [docs/how_it_works.md](docs/how_it_works.md) | the method, and how profile `default` differs from `aster` |
+| [docs/verification.md](docs/verification.md) | the verification page and seeded fits |
+| [docs/metrics.md](docs/metrics.md) | every quality number and its thresholds |
+| [docs/outputs.md](docs/outputs.md) | output files, report, final export, using the results |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | known problems and what to try |
+| [`config_example.toml`](config_example.toml) | every setting, with comments |
 
 ## Issues and contributions
 
