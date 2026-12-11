@@ -392,7 +392,7 @@ class Worker(threading.Thread):
         print(f"{pipeline.now()} {b}: seeded fit started (log {log})", flush=True)
         asked = pipeline.requests(cfg).get(b, {}).get("at")
         pipeline.set_status(cfg, b, "fitting")
-        ok = all(self.step(a, log) for a in (["refit", b], ["report", b], ["review", "--no-serve", b]))
+        ok = all(self.step(a, log) for a in (["refit", b], ["report", b], ["review", b, "--no-serve"]))
         pipeline.set_status(cfg, b, "ready" if ok else "failed")
         if pipeline.requests(cfg).get(b, {}).get("at") != asked:  # asked again while fitting: fit the new seeds
             self.restart.append(b)

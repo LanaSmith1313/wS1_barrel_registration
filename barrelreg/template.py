@@ -91,6 +91,6 @@ def build(cfg, hv=1):
           f"{len(np.unique(cols)) - 1} of {len(BARREL_NAMES)} barrels, atlas L4 depth {atl_l4_depth:.0f} um, "
           f"L4 bottom {np.median(l4bot[cols > 0]):.0f} um, "
           f"inverse table {inv.shape}, filled {have.mean():.2f}", flush=True)
-    np.savez_compressed(cfg.template_file, L=L, lo=flat.lo, shape=flat.shape, pix=PIX, alab=alab, thick=thick,
+    np.savez_compressed(cfg.template_built, L=L, lo=flat.lo, shape=flat.shape, pix=PIX, alab=alab, thick=thick,
                         atl_l4_depth=atl_l4_depth, l4_bottom=l4bot, inv=inv, inv_have=have, dpix=DPIX, plane_res_um=np.median(res),
                         frame=np.stack([c + FM_LO, e1, e2, nrm]))

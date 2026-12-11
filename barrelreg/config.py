@@ -2,7 +2,7 @@
 
 Minimal config: [paths] brainreg (one brainreg output folder per brain, {brain} = brain ID) and work_dir. Everything else
 has a default: the barrel atlas and the atlas brainreg used come from brainglobe (downloaded on first use), the voxel
-size from that atlas, the image channels from the brainreg folder, the barrel template from the release assets.
+size from that atlas, the image channels from the brainreg folder; the barrel template is shipped with the package.
 The older layout (data_root + registration_params + [registration] dir_pattern) still works.
 """
 import glob
@@ -10,7 +10,6 @@ import json
 import os
 import re
 import tomllib
-import urllib.request
 
 import numpy as np
 import pandas as pd
@@ -18,8 +17,9 @@ import tifffile
 
 PROFILES = ("default", "aster")
 BARREL_ATLAS = "allen_mouse_bluebrain_barrels_10um"
-# barrel template (built by build-template from the Blue Brain flatmap of this atlas): downloaded when missing
-TEMPLATE_URL = "https://github.com/abisi/wS1_barrel_registration/releases/download/template-v1/template.npz"
+# barrel template of this atlas (flat barrel map, L4 depth, flat -> 3D atlas map), built by build-template from the
+# Blue Brain flatmap; shipped with the package, a template built in work_dir takes precedence
+TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "template.npz")
 
 
 def open_volume(f):
@@ -173,24 +173,14 @@ class Config:
         return f"{self.work_dir}/flatmap_atlas_crop_lo.npy"
 
     @property
-    def template_file(self):
+    def template_built(self):
+        """Where build-template writes the template."""
         return f"{self.work_dir}/template.npz"
 
-    def brain_dir(self, bid):
-        """Fit outputs of a brain, as in the source repository: <work_dir>/<brain>/ (h1/, h2/, volumes, figures).
-        A candidate fit of the default profile goes to <work_dir>/<brain>/candidates/<name>/ (same layout): the
-        pipeline sets BARRELREG_OUT_DIR for it."""
-        return os.environ.get("BARRELREG_OUT_DIR") or f"{self.work_dir}/{bid}"
-
-    def home_dir(self, bid):
-        """<work_dir>/<brain>: the chosen fit, candidates/, report/, chosen.json."""
-        return f"{self.work_dir}/{bid}"
-
-    def candidates_dir(self, bid):
-        return f"{self.home_dir(bid)}/candidates"
-
-    def report_dir(self, bid):
-        return f"{self.home_dir(bid)}/report"
+    @property
+    def template_file(self):
+        """The template in use: one built in work_dir, else the one shipped with the package."""
+        return self.template_built if os.path.exists(self.template_built) else TEMPLATE
 
     @property
     def review_dir(self):
@@ -240,19 +230,9 @@ class Config:
         return open_volume(self._registration_atlas()[0])
 
     def ensure_template(self):
-        """work_dir/template.npz: built by build-template if a flatmap is configured, else downloaded."""
-        if os.path.exists(self.template_file):
-            return
-        if self.flatmap_nrrd:
-            raise SystemExit(f"no template in {self.work_dir}: run the convert-flatmap and build-template steps once")
-        os.makedirs(self.work_dir, exist_ok=True)
-        print(f"downloading the barrel template ({TEMPLATE_URL}) ...", flush=True)
-        try:
-            urllib.request.urlretrieve(TEMPLATE_URL, self.template_file + ".part")
-        except Exception as e:
-            raise SystemExit(f"could not download the template ({e}). Build it instead: set [paths] flatmap_nrrd to the "
-                             "Blue Brain flatmap and run the convert-flatmap and build-template steps once") from None
-        os.replace(self.template_file + ".part", self.template_file)
+        if not os.path.exists(self.template_file):
+            raise SystemExit(f"no barrel template ({TEMPLATE}): reinstall the package, or set [paths] flatmap_nrrd and "
+                             "run the convert-flatmap and build-template steps")
 
     def template(self):
         if self._template is None:

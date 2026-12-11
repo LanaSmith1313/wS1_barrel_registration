@@ -7,8 +7,8 @@ No step: the whole workflow, end to end; it picks up where it stopped.
   profile aster     the source repository's workflow: fit -> summary -> overview figures (+ cells -> CCF)
 
 Single steps (same order):
-  convert-flatmap   flatmap_float.nrrd -> cropped .npy in work_dir   (only to rebuild the template; it is otherwise
-  build-template    2D barrel template -> work_dir/template.npz       downloaded on the first run)
+  convert-flatmap   flatmap_float.nrrd -> cropped .npy in work_dir   (only to rebuild the template shipped in
+  build-template    2D barrel template -> work_dir/template.npz       barrelreg/data/; the work_dir one is then used)
   fit               fit the brains: candidates (default) or one fit per brain (aster); --force refits
   refit             default: seeded fits for the seed requests saved on the review page (or the given brains)
   report            default: per-brain report PDF and paper figures

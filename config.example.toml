@@ -15,7 +15,8 @@ work_dir = "/data/barrelreg"
 # annotation (.npy or .tiff, asr) of the atlas brainreg used (default: the atlas named in brainreg.json, from
 # brainglobe); set it for an atlas brainglobe does not have, with [registration] registration_atlas_um
 # registration_annotation = "/data/atlas/perens_lsfm_mouse_20um/annotation.npy"
-# Blue Brain flatmap of the CCF (10 um, gzip nrrd): only to rebuild the template (convert-flatmap, build-template)
+# Blue Brain flatmap of the CCF (10 um, gzip nrrd): only to rebuild the shipped template (convert-flatmap,
+# build-template; written to work_dir/template.npz, which is then used instead)
 # flatmap_nrrd = "/data/atlas/flatmap_float.nrrd"
 # detected cells (export step, profile aster): <cells_dir>/<ID>/downsampled.points
 # cells_dir = "/data/cells"

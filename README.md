@@ -39,7 +39,8 @@ work_dir = "/data/barrelreg"
 ```
 
 Every folder matching the pattern is a brain. The rest is read from the brainreg folders (atlas, voxel size,
-channels) or downloaded on the first run: the barrel atlas with brainglobe and the barrel template. Optional settings
+channels), the barrel atlas is downloaded with brainglobe on the first run, and the barrel template (the atlas barrel
+field flattened to 2D, built from the Blue Brain flatmap) comes with the package. Optional settings
 (brains to include, fit options, probe tracks, copying results elsewhere) are listed in `config.example.toml`.
 
 ## Run
