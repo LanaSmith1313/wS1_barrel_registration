@@ -16,8 +16,8 @@
 
 ## Settings
 
-Every setting is explained in the comments of [`config_example.toml`](../config_example.toml); only `[paths] brainreg`
-and `work_dir` are required. The settings of the paper are in [`examples/`](../examples). Command-line options
+Every setting is explained in the comments of [`config_example.toml`](https://github.com/LanaSmith1313/wS1_barrel_registration/blob/main/config_example.toml); only `[paths] brainreg`
+and `work_dir` are required. The settings of the paper are in [`examples/`](https://github.com/LanaSmith1313/wS1_barrel_registration/tree/main/examples). Command-line options
 override two of them: `-j/--jobs` and `--threads`.
 
 ## What one run does

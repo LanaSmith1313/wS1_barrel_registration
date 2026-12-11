@@ -7,3 +7,4 @@ config.toml
 *.tiff
 *.png
 !barrelreg/data/template.npz
+site/
