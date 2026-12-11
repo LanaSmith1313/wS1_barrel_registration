@@ -39,6 +39,7 @@ from scipy import ndimage
 
 from . import pointset as ps
 from .atlas import BARREL_NAMES, BFD_IDS, C2, ISO_IDS, L4_BFD_IDS, SEPTA, collapse
+from .config import open_volume
 from .flatmap import Flat, flat_frame, hull_columns, laplace_depth, trace_to_level
 from .imageproc import artefact_mask, bandpass, contrast, l4_bandpass, lesion_mask, segment, tissue_mask_padded
 from .l4bottom import barrel_bottom
@@ -560,7 +561,7 @@ def run_hemi(cfg, bid, hv, od):
     ccf_vol = np.full(P["atl"].shape + (3,), np.nan, np.float32)
     ccf_vol[region] = ccf
     # check: labelled voxels -> CCF annotation at the mapped voxel (collapsed) == their label
-    ann = tifffile.memmap(cfg.annotation, mode="r")
+    ann = open_volume(cfg.annotation)
     hit = ok & (lab > 0)
     cv = np.clip(np.rint(ccf[hit]).astype(int), 0, np.array(ann.shape) - 1)
     ccf_lab = collapse(np.asarray(ann[tuple(cv.T)]))

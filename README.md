@@ -13,60 +13,50 @@ review page, and can be redone from a few barrel centres clicked by hand (seeded
 
 <p align="center"><img src="docs/figures/workflow_diagram.svg" width="330" alt="workflow"></p>
 
-<p align="center"><img src="docs/figures/example_AB149.png" width="760" alt="example"></p>
+<p align="center"><img src="docs/figures/example_AB164.png" width="760" alt="example"></p>
 
 Example brain: barrels of the whole-brain registration (dashed) and after refinement (solid), in a flattened view of
 the barrel field (white ellipses: barrels detected in the brain), and the refined barrel columns in a coronal section.
 
-**Requirements**: Python ≥ 3.11, a brainreg registration per brain (10 or 20 µm voxels, any atlas with Allen region
-IDs); about 15–30 GB RAM and 1 hour per fit.
+**Requirements**: Python ≥ 3.11 and a [brainreg](https://brainglobe.info/documentation/brainreg/index.html) output
+folder per brain (10 or 20 µm, any atlas with Allen region IDs); about 15–30 GB RAM and 1 hour per fit.
 
 ## Install
 
 ```bash
 pip install .
-cp config.example.toml config.toml
 ```
 
 ## Configure
 
-Set the paths in `config.toml`. The main ones:
+A config file only needs where the brainreg outputs are and where to write results:
 
 ```toml
+# config.toml
 [paths]
-atlas_dir = "/data/atlas/allen_mouse_bluebrain_barrels_10um_v1.0"
-flatmap_nrrd = "/data/atlas/flatmap_float.nrrd"
-data_root = "/data/experiment"
-registration_params = "brains.csv"
-work_dir = "/data/barrel_registration"
-
-[registration]
-dir_pattern = "{data_root}/{brain}/registration"
-channel_glob = "downsampled_*C{ch}.tiff"
-voxel_um = 20.0
+brainreg = "/data/brains/{brain}/registration"   # one brainreg output folder per brain; {brain} = brain ID
+work_dir = "/data/barrelreg"
 ```
 
-`brains.csv` lists the brains to process (column `brain`), `dir_pattern` gives the brainreg folder of each brain and
-`work_dir` is where results are written. Probe tracks and the copy of results to other folders are optional
-(`[tracks]`, `[export]`). See `config.example.toml` for all options.
+Every folder matching the pattern is a brain. The rest is read from the brainreg folders (atlas, voxel size,
+channels) or downloaded on the first run: the barrel atlas with brainglobe and the barrel template. Optional settings
+(brains to include, fit options, probe tracks, copying results elsewhere) are listed in `config.example.toml`.
 
 ## Run
 
 ```bash
-# once: crop the Blue Brain flatmap to the barrel field, then build the atlas barrel template in that flat plane
-python -m barrelreg -c config.toml convert-flatmap
-python -m barrelreg -c config.toml build-template
-
-# every brain, run as often as needed:
-#  1. fit: for each image channel, with and without sharpening, find the barrels in the brain, match them to the
-#     atlas barrels and warp the barrel field volume onto them (one candidate fit each)
-#  2. choose the best candidate automatically (until you decide on the review page)
-#  3. report: one PDF per brain with all candidates and, if available, one figure per probe track
-#  4. review: serve the review page at http://localhost:8000 to accept a fit, keep the whole-brain registration,
-#     or click barrel centres for a seeded fit; stop with Ctrl+C
-#  5. on the next run: compute the requested seeded fits; once every brain is decided, export the final results
 python -m barrelreg -c config.toml
 ```
+
+This one command does everything and can be stopped and run again at any time; it continues where it stopped:
+
+1. **Fit.** For each image channel, with and without sharpening, it finds the barrels in the brain, matches them to the
+   atlas barrels and warps the barrel field volume onto them: one candidate fit each.
+2. **Choose and report.** The best candidate is chosen automatically, and each brain gets a PDF report.
+3. **Review.** The review page opens at http://localhost:8000 (on a server: `ssh -N -L 8000:localhost:8000 <server>`).
+   For each brain, accept a fit, keep the whole-brain registration, or click a few barrel centres to request a seeded
+   fit. Seeded fits run in the background and appear on the page when ready.
+4. **Export.** When every brain is decided, click *Export final results* on the page.
 
 ## Output
 
@@ -78,7 +68,7 @@ For each brain, in `<work_dir>/<brain>/`, on the grid of the brainreg downsample
 - `h1/metrics.json`: fit quality
 - `report/<brain>_report.pdf`: report
 
-`<work_dir>/final/final_registration_table.csv` summarises all brains.
+`<work_dir>/final/final_registration_table.csv` lists the decision for every brain.
 
 ## Review page
 

@@ -116,6 +116,8 @@ details.info dt { font-weight: 600 } details.info dd { margin: 0 }
   <h1>Barrel fit review</h1>
   <span class="prog"><b id="nDone">0</b> / <span id="nAll">0</span> decided</span>
   <span class="bar" aria-hidden="true"><i id="barFill"></i></span>
+  <span class="prog" id="srv" role="status"></span>
+  <button class="sbtn primary" id="finalBtn" hidden>Export final results</button>
   <div class="filters" role="group" aria-label="Filter brains" id="filters"></div>
 </div></header>
 
@@ -133,7 +135,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const COL = { A: "#06b6d4", B: "#f59e0b", G: "rgba(255,255,255,.75)", P: "#22c55e", wS1: "#ef4444", trk: "#cbd5e1" };
 const GUIDE = ["Alpha", "Beta", "Gamma", "Delta", "A1", "B1", "C1", "D1", "E1", "C2", "D2", "E2", "C3", "E3"];
 const FILTERS = [["todo", "To decide"], ["ws1", "wS1 probe"], ["seed", "Seeding"], ["all", "All"]];
-let M = null, db = null, canWrite = true;
+let M = null, MTXT = "", db = null, canWrite = true, SRV = null;
 const DB = { picks: {}, seeds: {}, requests: {}, status: {} };
 const DET = {}, IMG = {};
 const S = { b: null, tab: "compare", filter: "todo", A: null, B: null, bg: "fit", mode: "overlay", flick: false, showB: false,
@@ -153,7 +155,7 @@ function newestRefit(m) { return Math.max(0, ...m.variants.filter((v) => v.kind 
 function isNew(m) { const p = DB.picks[m.brain]; return !!p && newestRefit(m) > Date.parse(p.at) / 1000; }
 function fitState(b) {
   const st = DB.status[b], rq = DB.requests[b];
-  if (st && (!rq || Date.parse(st.at) >= Date.parse(rq.at))) return st.state === "fitting" ? "fitting" : null;
+  if (st && (!rq || Date.parse(st.at) >= Date.parse(rq.at))) return st.state === "fitting" ? "fitting" : st.state === "failed" ? "fit failed" : null;
   return rq ? "requested" : null;
 }
 function todo(m) { return !decisionOf(DB.picks[m.brain]) || isNew(m); }
@@ -471,7 +473,7 @@ function saveNote(t) {
 }
 async function request(kind) {
   const b = S.b; const body = { brain: b, kind, at: new Date().toISOString() };
-  DB.requests[b] = body; if (await write("requests", b, body)) setMsg("Seeded fit requested. " + (db && db.local ? "Stop the review (Ctrl+C) and run python -m barrelreg -c config.toml again: it fits the seeded brains and reopens this page." : "The fits appear here once they are run.")); renderList();
+  DB.requests[b] = body; if (await write("requests", b, body)) setMsg("Seeded fit requested. " + (db && db.local && SRV ? "It runs in the background (about 10 minutes); the new fits appear here when they are ready. You can keep reviewing other brains." : "The fits appear here once they are run.")); renderList();
 }
 
 /* ------------------------------------------------------------------ seed tab */
@@ -558,11 +560,14 @@ window.addEventListener("resize", () => { if (V.cv) mountCanvas(); });
 const NOSAVE = "Decisions and seeds can't be saved in this view. Open the page on claude.ai, or locally with: python -m barrelreg -c config.toml review";
 async function localDb() {  // barrelreg/review.py serve(): JSON files in <page folder>/db/<collection>/<id>.json
   try { if (!(await fetch("api/ping", { cache: "no-store" })).ok) return null; } catch (e) { return null; }
-  const subs = {};
+  const subs = {}, last = {};
   const pull = async (col) => {
-    const o = await (await fetch(`api/${col}`, { cache: "no-store" })).json();
+    const t = await (await fetch(`api/${col}`, { cache: "no-store" })).text();
+    if (t === last[col]) return; last[col] = t;  // only changes re-render the page
+    const o = JSON.parse(t);
     (subs[col] || []).forEach((cb) => cb({ docs: Object.entries(o).map(([id, x]) => ({ id, data: () => x })) }));
   };
+  setInterval(() => Object.keys(subs).forEach((c) => pull(c).catch(() => {})), 5000);  // fits finishing on the server
   return {
     local: true,
     collection: (col) => ({ onSnapshot(cb, err) { (subs[col] = subs[col] || []).push(cb); pull(col).catch(() => err && err({ code: "unavailable" })); return () => {}; } }),
@@ -573,14 +578,40 @@ async function localDb() {  // barrelreg/review.py serve(): JSON files in <page 
     } }) };
 }
 
+/* ------------------------------------------------------------------ local server: new fits, worker state, final export */
+async function refreshManifest() {
+  let t; try { t = await (await fetch("manifest.json", { cache: "no-store" })).text(); } catch (e) { return; }
+  if (t === MTXT) return;
+  const old = M; MTXT = t; M = JSON.parse(t);
+  for (const m of M.brains) { const o = old.brains.find((x) => x.brain === m.brain); if (!o || JSON.stringify(o) !== JSON.stringify(m)) delete DET[m.brain]; }
+  renderList(); if (S.b && !DET[S.b]) select(S.b);
+}
+const decided = () => M.brains.every((m) => ["use_local", "use_global"].includes(decisionOf(DB.picks[m.brain])));
+async function pollServer() {
+  try { SRV = await (await fetch("api/server", { cache: "no-store" })).json(); }
+  catch (e) { $("#srv").textContent = "Server stopped: run the command again to keep saving."; $("#finalBtn").hidden = true; return; }
+  await refreshManifest();
+  const w = SRV, q = (w.queue || []).length;
+  $("#srv").textContent = w.busy === "final export" ? "Exporting final results…"
+    : w.busy ? `Fitting ${w.busy}${q ? `, ${q} queued` : ""}…`
+    : w.final === "done" ? `Final results in ${w.final_dir}` : w.final === "failed" ? "Final export failed: see review/logs/final.log" : "";
+  const fb = $("#finalBtn"); fb.hidden = !decided() || !!w.busy;
+  fb.textContent = w.final === "done" ? "Export again" : "Export final results";
+}
+$("#finalBtn").onclick = async () => {
+  if (!confirm("Write the final results for every decided brain?")) return;
+  await fetch("api/finalize", { method: "POST" }); pollServer();
+};
+
 /* ------------------------------------------------------------------ start */
 (async () => {
-  try { M = await (await fetch("manifest.json")).json(); } catch (e) { $("#view").innerHTML = `<p class="msg err">The brain list did not load. Reload the page.</p>`; return; }
+  try { MTXT = await (await fetch("manifest.json", { cache: "no-store" })).text(); M = JSON.parse(MTXT); } catch (e) { $("#view").innerHTML = `<p class="msg err">The brain list did not load. Reload the page.</p>`; return; }
   const first = (shown()[0] || M.brains[0]).brain;
   select(first);
   try { db = await claude.use("db"); } catch (e) { db = null; }
   if (!db) db = await localDb();
   if (!db) { setMsg(NOSAVE, true); return; }
+  if (db.local) { pollServer(); setInterval(pollServer, 5000); }
   const t = setTimeout(() => setMsg("Saved decisions can't be reached yet.", true), 10000);
   let first2 = true;
   for (const col of Object.keys(DB)) {

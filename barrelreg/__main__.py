@@ -1,14 +1,14 @@
 """Command line:  python -m barrelreg -c config.toml [step] [brains ...]
 
-No step: the whole workflow, end to end. Run it again after each review session until every brain is decided.
-  profile default   fit the missing candidates -> seeded refits requested on the review page -> choose each brain's
-                    fit -> reports -> summary -> review page (served until Ctrl+C) -> once every brain is decided:
-                    final export
+No step: the whole workflow, end to end; it picks up where it stopped.
+  profile default   fit the missing candidates -> choose each brain's fit -> reports -> summary -> review page, served
+                    until Ctrl+C: seeded fits requested there run in the background, and the page's "Export final
+                    results" button writes the final table (also done here when every brain is already decided)
   profile aster     the source repository's workflow: fit -> summary -> overview figures (+ cells -> CCF)
 
 Single steps (same order):
-  convert-flatmap   flatmap_float.nrrd -> cropped .npy in work_dir                      (once)
-  build-template    2D barrel template + inverse flatmap -> work_dir/template.npz      (once)
+  convert-flatmap   flatmap_float.nrrd -> cropped .npy in work_dir   (only to rebuild the template; it is otherwise
+  build-template    2D barrel template -> work_dir/template.npz       downloaded on the first run)
   fit               fit the brains: candidates (default) or one fit per brain (aster); --force refits
   refit             default: seeded fits for the seed requests saved on the review page (or the given brains)
   report            default: per-brain report PDF and paper figures
@@ -46,6 +46,8 @@ def main(argv=None):
     cfg = Config(a.config)
     os.makedirs(cfg.work_dir, exist_ok=True)
     ids = a.brains or list(cfg.params.index)
+    if a.step in ("auto", "fit", "refit", "run"):
+        cfg.ensure_template()
     default = cfg.profile == "default"
 
     if a.step == "convert-flatmap":
@@ -123,8 +125,7 @@ def auto(cfg, ids, a):
     """The workflow end to end; each run picks up where the last one stopped."""
     from .pipeline import choose, fit, refit, state
     from .summarize import summarize
-    if not os.path.exists(cfg.template_file):
-        raise SystemExit(f"no template in {cfg.work_dir}: run the convert-flatmap and build-template steps once")
+    cfg.ensure_template()
     print(f"== profile {cfg.profile}, {len(ids)} brains, work_dir {cfg.work_dir}", flush=True)
     if cfg.profile == "aster":
         print("== fit", flush=True)

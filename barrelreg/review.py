@@ -6,6 +6,8 @@ build(cfg)   writes <work_dir>/review/: index.html (barrelreg/data/review.html),
              own L4 slab, the backgrounds, and the seed images). Only brains whose candidates changed are rebuilt.
 serve(cfg)   serves the page on http://localhost:8000 and keeps its decisions as JSON files in
              <work_dir>/review/db/<collection>/<brain>.json (collections picks, seeds, requests, status).
+             While it runs, a background worker fits every seed request (refit -> report -> page rebuild for that
+             brain, one brain at a time, log in review/logs/) and runs the final export when the page asks for it.
              On a remote machine: ssh -L 8000:localhost:8000 <server>, then open http://localhost:8000.
 
 Seed images (every brain): flat L4 slabs on the template flat grid, so a click is a flat pixel (row, col) of the grid
@@ -24,6 +26,11 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from multiprocessing import Pool
@@ -354,13 +361,76 @@ def build(cfg, brains, jobs=4, force=False):
     print(f"review page: {out} ({len(res)} brains rebuilt, {len(old)} in total)")
 
 
+# ------------------------------------------------------------------ background worker
+class Worker(threading.Thread):
+    """Seeded fits requested on the page, and the final export, run while the page is served. Each step is a
+    `python -m barrelreg` subprocess, so a failure is logged and leaves the server running."""
+
+    def __init__(self, cfg):
+        super().__init__(daemon=True)
+        self.cfg = cfg
+        self.lock = threading.Lock()
+        self.state = dict(busy=None, queue=[], final=None, final_at=None, final_dir=cfg.final_dir)
+        self.want_final = threading.Event()
+        # a fit left "fitting" by a server that was stopped: fit it again
+        self.restart = sorted(b for b, x in pipeline.statuses(cfg).items() if x.get("state") == "fitting")
+
+    def snapshot(self):
+        with self.lock:
+            return dict(self.state)
+
+    def step(self, args, log):
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        with open(log, "a") as fh:
+            fh.write(f"\n== {datetime.now().isoformat(timespec='seconds')} barrelreg {' '.join(args)}\n")
+            fh.flush()
+            return subprocess.run([sys.executable, "-m", "barrelreg", "-c", self.cfg.path] + args,
+                                  stdout=fh, stderr=subprocess.STDOUT).returncode == 0
+
+    def seeded(self, b):
+        cfg, log = self.cfg, f"{self.cfg.review_dir}/logs/{b}_seeded.log"
+        print(f"{pipeline.now()} {b}: seeded fit started (log {log})", flush=True)
+        asked = pipeline.requests(cfg).get(b, {}).get("at")
+        pipeline.set_status(cfg, b, "fitting")
+        ok = all(self.step(a, log) for a in (["refit", b], ["report", b], ["review", "--no-serve", b]))
+        pipeline.set_status(cfg, b, "ready" if ok else "failed")
+        if pipeline.requests(cfg).get(b, {}).get("at") != asked:  # asked again while fitting: fit the new seeds
+            self.restart.append(b)
+        print(f"{pipeline.now()} {b}: seeded fit {'ready' if ok else 'FAILED, see ' + log}", flush=True)
+
+    def run(self):
+        while True:
+            todo = sorted(set(pipeline.pending_seeds(self.cfg)) | set(self.restart))
+            self.restart = []
+            with self.lock:
+                self.state["queue"] = todo
+            for b in todo:
+                with self.lock:
+                    self.state["busy"], self.state["queue"] = b, [x for x in self.state["queue"] if x != b]
+                self.seeded(b)
+            with self.lock:
+                self.state["busy"] = None
+            if self.want_final.is_set():
+                self.want_final.clear()
+                with self.lock:
+                    self.state["final"], self.state["busy"] = "running", "final export"
+                ok = self.step(["finalize"], f"{self.cfg.review_dir}/logs/final.log")
+                with self.lock:
+                    self.state.update(final="done" if ok else "failed", busy=None,
+                                      final_at=datetime.now().isoformat(timespec="seconds"))
+                print(f"{pipeline.now()} final export {'done: ' + self.cfg.final_dir if ok else 'FAILED'}", flush=True)
+            time.sleep(3)
+
+
 # ------------------------------------------------------------------ local server
 COLLECTIONS = ("picks", "seeds", "requests", "status")
 NAME = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """Static page + a JSON store: GET api/ping, GET api/<collection> -> {id: doc}, PUT api/<collection>/<id>."""
+    """Static page + a JSON store: GET api/ping, GET api/<collection> -> {id: doc}, PUT api/<collection>/<id>;
+    GET api/server -> the worker's state, POST api/finalize -> final export."""
+    worker = None
 
     def log_message(self, fmt, *args):
         pass
@@ -382,7 +452,9 @@ class Handler(SimpleHTTPRequestHandler):
         if p is None:
             return super().do_GET()
         if p == ["ping"]:
-            return self._json(200, {"ok": True})
+            return self._json(200, {"ok": True, "worker": self.worker is not None})
+        if p == ["server"]:
+            return self._json(200, self.worker.snapshot() if self.worker else {})
         if len(p) == 1 and p[0] in COLLECTIONS:
             d = os.path.join(self.directory, "db", p[0])
             out = {}
@@ -409,16 +481,28 @@ class Handler(SimpleHTTPRequestHandler):
         os.replace(f + ".tmp", f)
         return self._json(200, {"ok": True})
 
+    def do_POST(self):
+        if self._parts() != ["finalize"] or not self.worker:
+            return self._json(400, {"error": "bad path"})
+        self.worker.want_final.set()
+        return self._json(200, {"ok": True})
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
 
 def serve(cfg, port=8000, host="127.0.0.1"):
-    srv = ThreadingHTTPServer((host, port), partial(Handler, directory=os.path.abspath(cfg.review_dir)))
-    print(f"\nreview page: http://localhost:{port}   (on a remote machine: ssh -L {port}:localhost:{port} <server>)\n"
-          f"decisions and seeds -> {cfg.review_dir}/db/\n"
-          "When you are done (or have requested seeded fits): Ctrl+C, then run the same command again.", flush=True)
+    worker = Worker(cfg)
+    srv = ThreadingHTTPServer((host, port), partial(type("H", (Handler,), dict(worker=worker)),
+                                                    directory=os.path.abspath(cfg.review_dir)))
+    worker.start()
+    host_name = os.uname().nodename if hasattr(os, "uname") else "<this machine>"
+    print(f"\nreview page: http://localhost:{port}\n"
+          f"  from another computer: ssh -N -L {port}:localhost:{port} {host_name}, then open http://localhost:{port}\n"
+          f"decisions and seeds are saved as you click ({cfg.review_dir}/db/); seeded fits run in the background.\n"
+          "Keep this running while you review. When every brain is decided, click 'Export final results' on the page.\n"
+          "Ctrl+C stops the page (and any fit in progress; it restarts next time).", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

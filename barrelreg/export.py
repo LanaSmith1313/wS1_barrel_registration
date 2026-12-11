@@ -17,6 +17,7 @@ import pandas as pd
 import tifffile
 
 from .atlas import BARREL_NAMES, BFD_IDS, S, collapse
+from .config import open_volume
 from .plotting import HEMI, overview_figure
 
 FAIL_CONTRAST = 0.3
@@ -73,7 +74,7 @@ def cells(cfg, bid, met):
     for k in range(3):
         ccf[inb, k] = fld[k][tuple(v[inb].T)] * 100.0  # mm -> 10 um CCF voxel
     ok = np.isfinite(ccf).all(1)
-    ann = tifffile.memmap(cfg.annotation, mode="r")
+    ann = open_volume(cfg.annotation)
     cv = np.clip(np.rint(ccf[ok]).astype(int), 0, np.array(ann.shape) - 1)
     sid = np.zeros(len(P), np.int64)
     sid[ok] = np.asarray(ann[tuple(cv.T)])

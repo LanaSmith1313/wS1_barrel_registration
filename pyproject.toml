@@ -16,6 +16,7 @@ dependencies = [
     "matplotlib>=3.8",
     "pillow>=10",
     "h5py>=3.9",
+    "brainglobe-atlasapi>=2.0",
 ]
 
 [project.optional-dependencies]

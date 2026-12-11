@@ -19,6 +19,7 @@ import tifffile
 from scipy import ndimage
 
 from .atlas import BFD_IDS, ISO_IDS, L4_BFD_IDS, SEPTA, BARREL_NAMES, collapse, is_l4
+from .config import open_volume
 from .flatmap import Flat, flat_frame, flat_valid
 
 PIX = 10.0
@@ -28,7 +29,7 @@ DPIX = 20.0  # depth bin of the inverse flatmap (um)
 def build(cfg, hv=1):
     FM = np.load(cfg.flatmap_crop, mmap_mode="r")
     FM_LO = np.load(cfg.flatmap_crop_lo)
-    ann = tifffile.memmap(cfg.annotation, mode="r")
+    ann = open_volume(cfg.annotation)
     sl = tuple(slice(int(a), int(a) + n) for a, n in zip(FM_LO, FM.shape[:3]))
     A = np.asarray(ann[sl])
     Fa = np.asarray(FM).astype(np.float32)
