@@ -89,6 +89,14 @@ One brain per **mouse** (mouse id from `mouse_regex` on the brain name) is copie
 
 ## Using the results
 
+![ccf_field explained](figures/ccf_field_explained.png)
+
+**a** `deformation_field_{0,1,2}` (brainreg) and `ccf_field_{0,1,2}` (barrelreg) have the same format: for every voxel
+of the brain's downsampled grid, a position in the Allen CCF. The first is the whole-brain registration's position,
+the second the barrel fit's corrected one, defined only in the barrel field. `barrels_corrected_full.tif` gives the
+barrel of each voxel. **b** A unit with a CCF position from an ephys alignment (built on the whole-brain registration)
+is taken back to its brain voxel through the deformation field, and its barrel and corrected position are read there.
+
 **Points in sample space** (probe tracks, recording sites, cells): look up their voxel in `barrels_corrected_full.tif`
 for the barrel, and in `ccf_field_{0,1,2}.tif` for the corrected CCF position; the layer is the atlas structure at
 that CCF voxel. The
