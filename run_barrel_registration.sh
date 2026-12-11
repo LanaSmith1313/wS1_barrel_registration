@@ -5,8 +5,8 @@
 #   -> overview figures, and cells -> CCF for brains with detections in cells_dir
 #
 # Usage: bash run_barrel_registration.sh [settings.toml] BRAIN [BRAIN ...]
-#        bash run_barrel_registration.sh config.toml MS261 MS262
-#        bash run_barrel_registration.sh MS261                       (no .toml: config.toml)
+#        bash run_barrel_registration.sh config.toml brain1 brain2
+#        bash run_barrel_registration.sh brain1                      (no .toml: config.toml)
 #        PYTHON=/path/to/python bash run_barrel_registration.sh ...  (a specific interpreter)
 set -euo pipefail
 C=config.toml

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Barrel registration of the mouse wS1 barrel field in cleared light-sheet brains"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Laboratory of Sensory Processing, EPFL" }]
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
@@ -22,6 +24,9 @@ dependencies = [
 [project.optional-dependencies]
 # only for brains without downsampled.points (cells mapped from raw space)
 rawpoints = ["brainglobe-space>=0.5"]
+
+[project.urls]
+Repository = "https://github.com/LanaSmith1313/wS1_barrel_registration"
 
 [project.scripts]
 barrelreg = "barrelreg.__main__:main"

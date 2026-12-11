@@ -94,7 +94,7 @@ above 0.1.
 
 ## References
 
-- Bolaños-Puchet S, et al. (2024). [ADD: full reference]. Barrel annotation and flatmap of the Allen CCF.
+- Bolaños-Puchet S, Teska A, Hernando JB, Lu H, Romani A, Schürmann F, Reimann MW (2024). Enhancement of brain atlases with laminar coordinate systems: Flatmaps and barrel column annotations. *Imaging Neuroscience* 2. https://doi.org/10.1162/imag_a_00209. Barrel annotation and flatmap of the Allen CCF.
 - Myronenko A, Song X (2010). Point set registration: Coherent Point Drift. *IEEE TPAMI* 32:2262–2275.
 - Kuhn HW (1955). The Hungarian method for the assignment problem. *Naval Research Logistics Quarterly* 2:83–97.
 - Bookstein FL (1989). Principal warps: thin-plate splines and the decomposition of deformations. *IEEE TPAMI*

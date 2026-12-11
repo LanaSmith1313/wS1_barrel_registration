@@ -47,9 +47,9 @@ from .search import BP, brute_force, masked_corr, similarity_points, synth, znor
 
 PIX = 10.0  # flat pixel and working voxel, um
 OFFSETS_UM = list(range(-300, 75, 25))  # slab centre relative to the image L4 bottom (negative = above it)
-# Offsets searched for the best band-pass contrast and for the best match to the barrel pattern. Over 36 AB/MH
-# hemispheres the contrast peaked at -25 / -50 um in 33; the 2 peaks at -200 / -250 um were L2/3 texture (AB082 left
-# then fitted a slab at 300 um depth, contrast after 0.98 -> 0.35). The pattern peaked at -25 to -100 um in 30 of 36.
+# Offsets searched for the best band-pass contrast and for the best match to the barrel pattern. Both peak just above
+# the image L4 bottom; peaks much higher up are L2/3 texture and would put the slab far too deep, so the searches are
+# limited to these ranges.
 CONTRAST_RANGE = (-150, 0)
 PATTERN_RANGE = (-150, -25)
 TIE_CORR = 0.02  # candidates within this warped correlation of the best are treated as tied
@@ -224,8 +224,8 @@ def run_hemi(cfg, bid, hv, od):
 
     # brain white matter per flat pixel (own flatmap, uncorrected), two estimates from the coarse registration: the
     # deepest registered isocortex below the image pia, and the registered cortical thickness (its depth below the
-    # registered surface). The first inherits any shift of the registered cortex against the image (MH064 left: 300 um
-    # too shallow), the second does not. The deeper of the two is used, so a shifted registration cannot cut the
+    # registered surface). The first inherits any shift of the registered cortex against the image, the second
+    # does not. The deeper of the two is used, so a shifted registration cannot cut the
     # columns short; the overshoot is at most the surface offset.
     mw = region & P["ctx"]
     bmw = flat.bins(G[mw])

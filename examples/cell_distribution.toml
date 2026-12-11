@@ -1,21 +1,21 @@
 # Settings used in the paper for the cell-distribution brains (cFos, Cre lines): brainreg to perens_lsfm_mouse_20um
-# (20 um), cells detected with Spotiflow. Paths are those of the lab server; see config_example.toml for what each
-# entry means.
+# (20 um), cells detected with Spotiflow. Replace the /path/to/ roots with your own; see config_example.toml for what
+# each entry means.
 
 [paths]
 # Allen + Blue Brain barrel atlas (brainglobe): needs annotation.tiff
-atlas_dir = "/raid0/lebert/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
+atlas_dir = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
 # Blue Brain flatmap of the CCF (10 um, gzip nrrd)
-flatmap_nrrd = "/raid0/lmsmith/flatmap_float.nrrd"
+flatmap_nrrd = "/path/to/flatmap_float.nrrd"
 # annotation (.npy or .tiff, asr) of the atlas the coarse registration went to; only used for the deformation-field
 # check and the cell comparison
-registration_annotation = "/raid0/lmsmith/brainglobe/perens_lsfm_mouse_20um_export/annotation.npy"
+registration_annotation = "~/.brainglobe/perens_lsfm_mouse_20um_v1.2/annotation.tiff"
 # experiment root; {data_root} can be used in the entries below
-data_root = "/mnt/lsens-analysis/lana_smith/cfos_simplified"
+data_root = "/path/to/data"
 # brain table: column "brain" plus any columns used in registration.dir_pattern
 registration_params = "registration_params_cell_distribution.csv"
 # where everything is written (flatmap crop, template, one folder per brain, summaries)
-work_dir = "/raid0/lmsmith/barrel_registration"
+work_dir = "/path/to/barrel_registration"
 # detected cells (export step): <cells_dir>/<ID>/downsampled.points
 cells_dir = "{data_root}/detection_results/spotiflow_lsfm_v6_scratch_preds"
 # copy target of `export --copy`

@@ -223,10 +223,10 @@ Per hemisphere:
 
 The details are in [docs/how_it_works.md](docs/how_it_works.md).
 
-## Citation
+## Atlas sources
 
-If you use barrelreg, please cite: [ADD: paper reference].
-
-The barrel annotation and the flatmap from which the shipped template is built are from: Bolaños-Puchet S, et al.
-(2024). [ADD: full reference]. The template is derived from the Allen Mouse Brain Common Coordinate Framework
+The barrel annotation and the flatmap from which the shipped template is built are from: Bolaños-Puchet S, Teska A,
+Hernando JB, Lu H, Romani A, Schürmann F, Reimann MW (2024). Enhancement of brain atlases with laminar coordinate
+systems: Flatmaps and barrel column annotations. *Imaging Neuroscience* 2. https://doi.org/10.1162/imag_a_00209.
+The template is derived from the Allen Mouse Brain Common Coordinate Framework
 (Wang Q, et al. (2020). *Cell* 181:936–953).

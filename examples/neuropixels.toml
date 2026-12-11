@@ -1,12 +1,12 @@
 # Settings used in the paper for the Neuropixels brains: brainreg to allen_mouse_bluebrain_barrels_10um (10 um), no
-# cell detections. Paths are those of the lab server; see config_example.toml for what each entry means.
+# cell detections. Replace the /path/to/ roots with your own; see config_example.toml for what each entry means.
 [paths]
-atlas_dir = "/raid0/lebert/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
-flatmap_nrrd = "/raid0/lmsmith/flatmap_float.nrrd"
-registration_annotation = "/raid0/lebert/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/annotation.tiff"
-data_root = "/raid0/lmsmith"
+atlas_dir = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0"
+flatmap_nrrd = "/path/to/flatmap_float.nrrd"
+registration_annotation = "~/.brainglobe/allen_mouse_bluebrain_barrels_10um_v1.0/annotation.tiff"
+data_root = "/path/to/data"
 registration_params = "registration_params_neuropixels.csv"
-work_dir = "/raid0/lmsmith/barrel_registration_allen"
+work_dir = "/path/to/barrel_registration"
 cells_dir = "{data_root}/cells"
 export_dir = "{data_root}/barrel_registration_allen/export"
 
