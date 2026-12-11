@@ -77,9 +77,12 @@ This one command does everything and can be stopped and run again at any time; i
 1. **Fit.** For each image channel, with and without sharpening, it finds the barrels in the brain, matches them to the
    atlas barrels and warps the barrel field volume onto them: one candidate fit each.
 2. **Choose and report.** The best candidate is chosen automatically, and each brain gets a PDF report.
-3. **Review.** The review page opens at http://localhost:8000 (on a server: `ssh -N -L 8000:localhost:8000 <server>`).
-   For each brain, accept a fit, keep the whole-brain registration, or click a few barrel centres to request a seeded
-   fit. Seeded fits run in the background and appear on the page when ready.
+3. **Verify.** The command starts a small web server and prints its address; open http://localhost:8000 in your
+   browser. If barrelreg runs on a remote machine, first forward the port from your own computer with
+   `ssh -N -L 8000:localhost:8000 user@remote-machine` (the command prints this line with the machine's name filled
+   in), then open the same address. For each brain, accept a fit, keep the whole-brain registration, or click a few
+   barrel centres to request a seeded fit (see [below](#user-verification-and-optional-seeding)). Seeded fits run in
+   the background and appear on the page when ready.
 4. **Export.** When every brain is decided, click *Export final results* on the page.
 
 With `profile = "aster"` in `[fit]`, the original method runs instead: one fit per hemisphere, both hemispheres, about
@@ -191,15 +194,34 @@ The details are in [docs/how_it_works.md](docs/how_it_works.md).
 The default profile fits several candidates per brain (each image channel, with and without sharpening, L4 slab
 depth chosen by barrel contrast) and lets you choose between them on the review page.
 
-## Review page
+## User verification and optional seeding
+
+The page lists the brains on the left (with filters: to decide, brains with a probe in wS1, seeding, all) and has two
+views per brain. A banner flags brains where the fits disagree on a probe's barrel or with the whole-brain
+registration.
 
 ![compare](docs/figures/review_compare.png)
 
+**Compare fits.** The flat view of L4 shows the barrel outlines of two fits at once: fit A in cyan, fit B dashed
+orange, and optionally the whole-brain (brainreg) registration in white; probe tracks are drawn as rings where they
+cross L4. The table lists every candidate with its quality measures (matched barrels, barrel contrast, leave-one-out
+error, distance to your seeds) and the barrel each probe lands in, best values in green. Pick A and B from the table
+(keys `1`–`9`, `shift`+number), flicker between them with `f`, change the background image, and zoom or pan. Then
+decide: use a fit, keep the whole-brain registration, or redo the brain; a note can be saved with the decision.
+
 ![seed](docs/figures/review_seed.png)
+
+**Seed.** If no fit is right, click the centres of a few barrels you can identify; the page asks for them in turn,
+and any barrel can be chosen instead. After three clicks, a preview of the atlas map placed through your seeds is
+drawn in green, and each seed shows how far the atlas barrel lands from your click. Several image versions, channels,
+slab depths and sharpening help find the barrels. *Save and request fit* queues a seeded fit, which runs in the
+background (about 5 min) and then appears as new candidates in *Compare fits*.
+
+When every brain is decided, *Export final results* writes `<work_dir>/final/`.
 
 ## Documentation
 
-Methods, quality metrics, outputs, the review page and troubleshooting are described in the
+Methods, quality metrics, outputs, the verification page and troubleshooting are described in the
 [wiki](https://github.com/LanaSmith1313/wS1_barrel_registration/wiki).
 
 ## Issues and contributions
